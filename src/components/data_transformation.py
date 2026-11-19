@@ -1,5 +1,4 @@
 import sys
-import os
 import numpy as np
 import pandas as pd
 
@@ -13,6 +12,7 @@ from src.exception import CustomException
 
 
 class DataTransformation:
+
     def __init__(self):
         self.preprocessor = None
 
@@ -32,23 +32,16 @@ class DataTransformation:
         ]
 
     def get_data_transformer_object(self):
-        """
-        Creates the preprocessing pipeline for cricket match data.
-        """
 
         try:
-            logging.info("Creating cricket data transformation pipeline")
+            logging.info(
+                "Creating cricket data transformation pipeline"
+            )
 
             numerical_pipeline = Pipeline(
                 steps=[
-                    (
-                        'imputer',
-                        SimpleImputer(strategy='median')
-                    ),
-                    (
-                        'scaler',
-                        StandardScaler()
-                    )
+                    ('imputer', SimpleImputer(strategy='median')),
+                    ('scaler', StandardScaler())
                 ]
             )
 
@@ -83,7 +76,9 @@ class DataTransformation:
                 ]
             )
 
-            logging.info("Data transformation pipeline created successfully")
+            logging.info(
+                "Data transformation pipeline created successfully"
+            )
 
             return preprocessor
 
@@ -94,24 +89,12 @@ class DataTransformation:
             raise CustomException(e, sys)
 
     def initiate_data_transformation(self, train_path, test_path):
-        """
-        Reads train and test datasets, applies preprocessing,
-        and returns transformed arrays.
-        """
 
         try:
             logging.info("Starting data transformation")
 
             train_df = pd.read_csv(train_path)
             test_df = pd.read_csv(test_path)
-
-            logging.info(
-                f"Train data shape: {train_df.shape}"
-            )
-
-            logging.info(
-                f"Test data shape: {test_df.shape}"
-            )
 
             target_column = 'result'
 
@@ -121,11 +104,14 @@ class DataTransformation:
             X_test = test_df.drop(columns=[target_column])
             y_test = test_df[target_column]
 
-            # Replace infinite values with NaN
-            X_train = X_train.replace([np.inf, -np.inf], np.nan)
-            X_test = X_test.replace([np.inf, -np.inf], np.nan)
+            X_train = X_train.replace(
+                [np.inf, -np.inf], np.nan
+            )
 
-            # Remove invalid/terminal match states
+            X_test = X_test.replace(
+                [np.inf, -np.inf], np.nan
+            )
+
             train_valid = (
                 (X_train['balls_left'] > 0) &
                 (X_train['runs_left'] > 0)
@@ -146,14 +132,16 @@ class DataTransformation:
                 "Removed invalid/terminal match states"
             )
 
-            self.preprocessor = self.get_data_transformer_object()
-
-            X_train_transformed = self.preprocessor.fit_transform(
-                X_train
+            self.preprocessor = (
+                self.get_data_transformer_object()
             )
 
-            X_test_transformed = self.preprocessor.transform(
-                X_test
+            X_train_transformed = (
+                self.preprocessor.fit_transform(X_train)
+            )
+
+            X_test_transformed = (
+                self.preprocessor.transform(X_test)
             )
 
             logging.info(
@@ -181,5 +169,56 @@ class DataTransformation:
         except Exception as e:
             logging.error(
                 "Exception occurred during data transformation"
+            )
+            raise CustomException(e, sys)
+
+    def get_clean_data(self, train_path, test_path):
+        """
+        Loads the train and test CSV files, removes terminal/invalid states
+        and non-finite values, and returns clean raw feature DataFrames and targets
+        without fitting or applying preprocessing (enabling leak-free Pipeline usage in CV).
+        """
+        try:
+            logging.info("Loading clean raw data for leak-free pipeline cross-validation")
+
+            train_df = pd.read_csv(train_path)
+            test_df = pd.read_csv(test_path)
+
+            target_column = 'result'
+
+            X_train = train_df.drop(columns=[target_column])
+            y_train = train_df[target_column]
+
+            X_test = test_df.drop(columns=[target_column])
+            y_test = test_df[target_column]
+
+            X_train = X_train.replace([np.inf, -np.inf], np.nan)
+            X_test = X_test.replace([np.inf, -np.inf], np.nan)
+
+            train_valid = (
+                (X_train['balls_left'] > 0) &
+                (X_train['runs_left'] > 0)
+            )
+
+            test_valid = (
+                (X_test['balls_left'] > 0) &
+                (X_test['runs_left'] > 0)
+            )
+
+            X_train = X_train[train_valid].copy().reset_index(drop=True)
+            y_train = y_train.loc[X_train.index].reset_index(drop=True)
+
+            X_test = X_test[test_valid].copy().reset_index(drop=True)
+            y_test = y_test.loc[X_test.index].reset_index(drop=True)
+
+            logging.info(
+                f"Clean raw train shape: {X_train.shape}, test shape: {X_test.shape}"
+            )
+
+            return X_train, X_test, y_train, y_test
+
+        except Exception as e:
+            logging.error(
+                "Exception occurred while loading clean raw data"
             )
             raise CustomException(e, sys)

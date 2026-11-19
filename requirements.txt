@@ -5,3 +5,5 @@ matplotlib
 seaborn
 jupyter
 flask
+joblib
+xgboost==3.4.1
