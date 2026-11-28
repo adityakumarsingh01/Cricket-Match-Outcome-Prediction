@@ -10,6 +10,16 @@
 
 ---
 
+## 🚀 Live Demo
+
+**IPL Win Predictor:** https://cricket-match-outcome-prediction.onrender.com
+
+Try the deployed application to predict the probability of a batting team winning an IPL run chase using real-time match-state inputs.
+
+**Health Check:** https://cricket-match-outcome-prediction.onrender.com/health
+
+---
+
 ## 1. Project Title
 **Cricket Match Outcome Prediction: Real-Time IPL Second-Innings Chase Analytics**
 
