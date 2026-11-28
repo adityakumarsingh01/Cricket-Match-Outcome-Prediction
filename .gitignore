@@ -1,7 +1,30 @@
+# Virtual Environment
 venv/
+env/
+
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+
+# Jupyter
 .ipynb_checkpoints/
-artifacts/*.pkl
+
+# IDE
+.vscode/
+
+# Logs
 logs/
+*.log
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Dataset files
+data/raw/
+data/processed/
+
+# Model artifacts
+artifacts/*.pkl
+!artifacts/model.pkl

@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.13.13-blue.svg)
 ![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.9.0-orange.svg)
 ![XGBoost](https://img.shields.io/badge/XGBoost-3.4.1-red.svg)
-![Status](https://img.shields.io/badge/Status-Unit_5_Completed-brightgreen.svg)
+![Status](https://img.shields.io/badge/Status-Unit_6_Completed-brightgreen.svg)
 ![License](https://img.shields.io/badge/License-Academic_Use-lightgrey.svg)
 
 ---
@@ -123,7 +123,9 @@ flowchart TD
     N --> O["Test Metrics: Acc 97.55%, ROC-AUC 99.75%"]
     
     M --> P["Serialize Pipeline: artifacts/model.pkl"]
-    P --> Q["Raw Input Inference (Inference Ready)"]
+    P --> Q["Inference Pipeline: src/pipeline/predict_pipeline.py"]
+    Q --> R["Flask Web Application: app.py"]
+    R --> S["Interactive UI: templates/index.html & static/css/style.css"]
 ```
 
 ---
@@ -132,6 +134,7 @@ flowchart TD
 
 ```text
 Cricket-Match-Outcome-Prediction/
+|-- app.py                           # Flask web application & REST routes
 |-- artifacts/
 |   |-- best_model_parameters.json   # Hyperparameters discovered via GridSearchCV
 |   |-- evaluation_metrics.json      # Structured test metrics and classification dict
@@ -146,7 +149,8 @@ Cricket-Match-Outcome-Prediction/
 |   \-- raw/
 |       \-- IPL_B2B_Dataset.csv      # Raw ball-by-ball IPL dataset
 |-- docs/
-|   \-- UNIT_5_REPORT.md             # Formal Unit 5 academic evaluation report
+|   |-- UNIT_5_REPORT.md             # Formal Unit 5 academic evaluation report
+|   \-- UNIT_6_REPORT.md             # Formal Unit 6 deployment & pipeline report
 |-- logs/
 |   \-- *.log                        # Pipeline execution logs with timestamps
 |-- notebooks/
@@ -164,13 +168,19 @@ Cricket-Match-Outcome-Prediction/
 |   |   \-- model_tuner.py           # GridSearchCV pipeline tuning & test evaluation
 |   \-- pipeline/
 |       |-- __init__.py
-|       |-- predict_pipeline.py      # Inference pipeline module
+|       |-- predict_pipeline.py      # CustomData & PredictPipeline inference module
 |       \-- train_pipeline.py        # Pipeline training caller
+|-- static/
+|   \-- css/
+|       \-- style.css                # Dark-mode modern cricket analytics styling
+|-- templates/
+|   \-- index.html                   # Responsive IPL prediction form & probability gauge
 |-- .gitignore
-|-- README.md                        # Project documentation
-|-- requirements.txt                 # Core environment dependencies
+|-- README.md                        # Comprehensive project documentation
+|-- requirements.txt                 # Core environment dependencies (including gunicorn)
 |-- test_model_comparison.py         # Standalone runner for 5-fold model comparison
 |-- test_model_tuner.py              # Standalone runner for hyperparameter tuning & test evaluation
+|-- test_prediction_pipeline.py      # Unit 6 verification test suite (10 automated tests)
 \-- train_pipeline.py                # Master Unit 5 end-to-end training pipeline
 ```
 
@@ -194,7 +204,7 @@ Cricket-Match-Outcome-Prediction/
 - [x] **Unit 3 — Exploratory Data Analysis (EDA):** Notebook experimentation (`notebooks/01_eda.ipynb`) uncovering run-rate relationships, wicket leverage, and venue factors.
 - [x] **Unit 4 — Ingestion & Transformation:** Automated data ingestion, terminal state filtering (`runs_left > 0`, `balls_left > 0`), and `ColumnTransformer` feature pipeline.
 - [x] **Unit 5 — Model Training & Hyperparameter Tuning:** Leak-free 5-fold CV benchmarking, automated model selection, GridSearchCV tuning, test set evaluation, and full pipeline serialization.
-- [ ] **Unit 6 — Web Application & Deployment:** Interactive Flask interface for real-time win probability forecasting.
+- [x] **Unit 6 — Web Application & Deployment:** Interactive Flask interface (`app.py`), custom prediction pipeline (`CustomData`, `PredictPipeline`), modern analytics UI, automated testing, and Render deployment readiness.
 
 ---
 
@@ -326,15 +336,21 @@ weighted avg    0.97555   0.97548   0.97547     14233
 
 ---
 
-## 21. Model Serialization
+## 21. Model Serialization & Prediction Architecture
+
+### Pipeline Packaging
 The complete fitted pipeline (`ColumnTransformer` preprocessing + tuned `XGBClassifier`) is serialized to:
 - **Primary Artifact:** `artifacts/model.pkl` (~411 KB)
-- **Serialization Methods:** Compatible with both `pickle` and `joblib`.
-- **Inference Advantage:** Downstream applications can pass raw pandas DataFrames directly into `model.predict()` and `model.predict_proba()` without manually recreating encoders or scalers.
+- **Serialization Methods:** Fully compatible with both `joblib` and `pickle`.
+- **Inference Advantage:** The pipeline accepts raw pandas DataFrames with original strings and numbers, performing internal imputation, one-hot encoding, and scaling before scoring. The legacy `artifacts/preprocessor.pkl` from Unit 4 is bypassed during inference.
+
+### Prediction Pipeline Modules (`src/pipeline/predict_pipeline.py`)
+1. **`CustomData`:** Collects and standardizes user inputs for all 9 required features (`batting_team`, `bowling_team`, `city`, `runs_left`, `balls_left`, `wickets`, `target_runs`, `cur_run_rate`, `req_run_rate`). Its `to_dataframe()` method outputs a correctly formatted single-row DataFrame.
+2. **`PredictPipeline`:** Dynamically locates `artifacts/model.pkl` relative to project root, executes `model.predict()` and `model.predict_proba()`, and returns a structured `PredictionResult` with the predicted class (0/1), win probability, and loss probability.
 
 ---
 
-## 22. Prediction Example
+## 22. Prediction Example & Local Verification
 
 The serialized model was reloaded and tested on a sample match chase state:
 
@@ -400,27 +416,67 @@ pip install -r requirements.txt
 
 All commands execute from the project root:
 
-### Step 1: Run 5-Fold Cross-Validation Model Comparison
+### Step 1: Run 5-Fold Cross-Validation Model Comparison (Unit 5)
 Executes data ingestion, extracts clean raw features, runs leak-free 5-fold CV across Logistic Regression, Random Forest, and XGBoost, and exports `artifacts/model_comparison.csv`:
 ```powershell
 .\venv\Scripts\python.exe test_model_comparison.py
 ```
 
-### Step 2: Run Hyperparameter Tuning & Test Set Verification
+### Step 2: Run Hyperparameter Tuning & Model Training (Unit 5)
 Runs `GridSearchCV` on the XGBoost pipeline, evaluates performance on the untouched test holdout set, saves `artifacts/model.pkl`, and verifies reload inference:
 ```powershell
 .\venv\Scripts\python.exe test_model_tuner.py
 ```
 
-### Step 3: Run the Master End-to-End Pipeline
+### Step 3: Run the Master End-to-End Pipeline (Unit 5)
 Runs the entire Unit 5 pipeline from raw data to serialized model, generating comprehensive sanity checks across different chase scenarios:
 ```powershell
 .\venv\Scripts\python.exe train_pipeline.py
 ```
 
+### Step 4: Run the Prediction Pipeline Test Suite (Unit 6)
+Executes the automated 10-point test suite validating `CustomData`, `PredictPipeline`, sanity scenarios, input validation, and Flask routes:
+```powershell
+.\venv\Scripts\python.exe test_prediction_pipeline.py
+```
+
+### Step 5: Launch the Interactive Flask Web Application (Unit 6)
+Starts the local development server:
+```powershell
+.\venv\Scripts\python.exe app.py
+```
+Open your browser and navigate to:
+```text
+http://127.0.0.1:5000/
+```
+The application features:
+- Interactive dropdowns for IPL teams and match cities.
+- Real-time "Auto-Calculate Rates" helper.
+- Instant "Load Realistic Sample" button.
+- Responsive dark-theme probability gauge with match situation chips.
+- Health probe endpoint at `http://127.0.0.1:5000/health`.
+
 ---
 
-## 25. Generated Artifacts
+## 25. Deployment Preparation (Render)
+
+The project is packaged for deployment on Render as a Web Service:
+
+- **WSGI Application:** Verified compatibility with Gunicorn via `app:app`.
+- **Environment Configuration:** Python 3 with dependencies specified in `requirements.txt`.
+- **Port Binding:** Handled automatically via `os.environ.get("PORT", 5000)`.
+
+### Render Deployment Settings:
+| Setting | Value |
+|---|---|
+| **Environment** | `Python 3` |
+| **Build Command** | `pip install -r requirements.txt` |
+| **Start Command** | `gunicorn app:app` |
+| **Health Check Path** | `/health` |
+
+---
+
+## 26. Generated Artifacts
 
 | Artifact Path | Format | Description |
 |---|---|---|
@@ -433,7 +489,7 @@ Runs the entire Unit 5 pipeline from raw data to serialized model, generating co
 
 ---
 
-## 26. Limitations and Methodological Constraints
+## 27. Limitations and Methodological Constraints
 
 1. **Absence of Match Identifier:** The dataset lacks an explicit `match_id` column. The numerical index is only a row identifier and cannot be used as a match identifier.
 2. **Row-Level Partitioning Effect:** While strict pipeline encapsulation inside CV folds prevents statistical feature leakage (mean, median, scaling leakage), standard stratified row-level cross-validation randomly splits individual deliveries. Consequently, deliveries from the same match may appear across both training and validation/test folds.
@@ -442,14 +498,14 @@ Runs the entire Unit 5 pipeline from raw data to serialized model, generating co
 
 ---
 
-## 27. Future Improvements
+## 28. Future Improvements
 - **Match Re-identification & Group Validation:** Explore heuristics or external IPL metadata to reconstruct match groupings for `GroupKFold` cross-validation.
-- **Dynamic Run-Chase Visualization:** Build a web application (Unit 6) displaying live win-probability curves updated ball-by-ball.
+- **Dynamic Ball-by-Ball Live Charting:** Plot dynamic probability shift curves delivery-by-delivery during a live match.
 - **Innings 1 Outcome Prediction:** Extend modeling to predict first-innings par scores based on batting team lineup and venue historical trends.
 
 ---
 
-## 28. Project Status
+## 29. Project Status
 
 | Unit | Title | Status |
 |:---:|---|:---:|
@@ -458,7 +514,7 @@ Runs the entire Unit 5 pipeline from raw data to serialized model, generating co
 | **Unit 3** | Exploratory Data Analysis & Notebook Experimentation | **Completed** |
 | **Unit 4** | Data Ingestion & Preprocessing Pipeline | **Completed** |
 | **Unit 5** | Model Training, CV Benchmarking & Hyperparameter Tuning | **Completed** |
-| **Unit 6** | Inference Pipeline, Web Application & Deployment | *Upcoming* |
+| **Unit 6** | Prediction Pipeline, Flask Web App & Deployment Preparation | **Completed** |
 
 ---
 

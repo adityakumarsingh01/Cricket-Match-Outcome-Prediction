@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPL Win Predictor | Real-Time Chase Outcome Forecasting</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="background-glow top-left"></div>
+    <div class="background-glow bottom-right"></div>
+
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo-group">
+                <span class="cricket-icon">🏏</span>
+                <div>
+                    <h1>IPL Win Predictor</h1>
+                    <p class="tagline">Real-Time Second-Innings Run Chase Analytics Engine</p>
+                </div>
+            </div>
+            <div class="header-badge">
+                <span class="pulse-dot"></span>
+                <span>Trained XGBoost Pipeline</span>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-container">
+        <!-- Error Alert Banner -->
+        {% if error %}
+        <div class="alert alert-error">
+            <span class="alert-icon">⚠️</span>
+            <div class="alert-content">
+                <strong>Input Validation Error</strong>
+                <p>{{ error }}</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Prediction Result Card -->
+        {% if prediction %}
+        <section class="result-section">
+            <div class="result-card">
+                <div class="result-header">
+                    <span class="match-badge">Live Scenario Projection</span>
+                    <span class="venue-badge">📍 {{ prediction.match_summary.city }}</span>
+                </div>
+
+                <div class="winner-announcement">
+                    <div class="winner-title">
+                        Predicted Winner:
+                        <span class="winner-name {{ 'winner-win' if prediction.predicted_class == 1 else 'winner-loss' }}">
+                            {{ prediction.predicted_winner }}
+                        </span>
+                    </div>
+                    <p class="winner-subtitle">
+                        {{ prediction.batting_team }} has an estimated <strong>{{ prediction.win_probability }}%</strong> probability of chasing down {{ prediction.match_summary.target_runs }} runs.
+                    </p>
+                </div>
+
+                <!-- Dual Probability Gauge -->
+                <div class="probability-container">
+                    <div class="prob-labels">
+                        <div class="team-prob-label">
+                            <span class="team-name">{{ prediction.batting_team }} (Chasing)</span>
+                            <span class="prob-value win-val">{{ prediction.win_probability }}%</span>
+                        </div>
+                        <div class="team-prob-label text-right">
+                            <span class="team-name">{{ prediction.bowling_team }} (Defending)</span>
+                            <span class="prob-value loss-val">{{ prediction.loss_probability }}%</span>
+                        </div>
+                    </div>
+
+                    <div class="progress-bar-track">
+                        <div class="progress-bar-fill win-fill" style="width: {{ prediction.win_probability }}%;"></div>
+                        <div class="progress-bar-fill loss-fill" style="width: {{ prediction.loss_probability }}%;"></div>
+                    </div>
+                </div>
+
+                <!-- Match State Summary Badges -->
+                <div class="state-grid">
+                    <div class="state-chip">
+                        <span class="chip-label">Target</span>
+                        <span class="chip-val">{{ prediction.match_summary.target_runs }}</span>
+                    </div>
+                    <div class="state-chip">
+                        <span class="chip-label">Runs Needed</span>
+                        <span class="chip-val highlight-amber">{{ prediction.match_summary.runs_left }}</span>
+                    </div>
+                    <div class="state-chip">
+                        <span class="chip-label">Balls Left</span>
+                        <span class="chip-val">{{ prediction.match_summary.balls_left }} ({{ (prediction.match_summary.balls_left / 6) | round(1) }} ov)</span>
+                    </div>
+                    <div class="state-chip">
+                        <span class="chip-label">Wickets in Hand</span>
+                        <span class="chip-val">{{ prediction.match_summary.wickets }}</span>
+                    </div>
+                    <div class="state-chip">
+                        <span class="chip-label">Current RR</span>
+                        <span class="chip-val">{{ prediction.match_summary.cur_run_rate }}</span>
+                    </div>
+                    <div class="state-chip">
+                        <span class="chip-label">Required RR</span>
+                        <span class="chip-val highlight-cyan">{{ prediction.match_summary.req_run_rate }}</span>
+                    </div>
+                </div>
+
+                <div class="academic-disclaimer">
+                    <span>ℹ️ <strong>Academic Model Disclaimer:</strong> Forecasts are derived from historical ball-by-ball IPL match dynamics. Probabilities express statistical chase equity and do not constitute guaranteed outcomes.</span>
+                </div>
+            </div>
+        </section>
+        {% endif %}
+
+        <!-- Form Section -->
+        <section class="form-section">
+            <div class="card form-card">
+                <div class="form-header">
+                    <h2>Match Chase State Parameters</h2>
+                    <p>Enter the instantaneous 2nd innings chase parameters to compute live win/loss probabilities.</p>
+                </div>
+
+                <form action="/predict" method="POST" id="predictForm">
+                    <!-- Section 1: Teams & Venue -->
+                    <div class="form-group-section">
+                        <h3 class="section-title">1. Teams & Venue</h3>
+                        <div class="grid-3">
+                            <div class="input-field">
+                                <label for="batting_team">Batting Team (Chasing) <span class="required">*</span></label>
+                                <select name="batting_team" id="batting_team" required>
+                                    <option value="" disabled {{ 'selected' if not form_data.get('batting_team') }}>Select Batting Team</option>
+                                    {% for team in teams %}
+                                    <option value="{{ team }}" {{ 'selected' if form_data.get('batting_team') == team }}>{{ team }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="bowling_team">Bowling Team (Defending) <span class="required">*</span></label>
+                                <select name="bowling_team" id="bowling_team" required>
+                                    <option value="" disabled {{ 'selected' if not form_data.get('bowling_team') }}>Select Bowling Team</option>
+                                    {% for team in teams %}
+                                    <option value="{{ team }}" {{ 'selected' if form_data.get('bowling_team') == team }}>{{ team }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="city">Match City <span class="required">*</span></label>
+                                <select name="city" id="city" required>
+                                    <option value="" disabled {{ 'selected' if not form_data.get('city') }}>Select Venue City</option>
+                                    {% for city in cities %}
+                                    <option value="{{ city }}" {{ 'selected' if form_data.get('city') == city }}>{{ city }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Target & Chase Balance -->
+                    <div class="form-group-section">
+                        <h3 class="section-title">2. Score & Remaining Resources</h3>
+                        <div class="grid-4">
+                            <div class="input-field">
+                                <label for="target_runs">Target Runs <span class="required">*</span></label>
+                                <input type="number" name="target_runs" id="target_runs" min="1" max="300" step="1" placeholder="e.g. 185" value="{{ form_data.get('target_runs', '') }}" required>
+                                <span class="field-hint">1st innings total + 1</span>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="runs_left">Runs Left <span class="required">*</span></label>
+                                <input type="number" name="runs_left" id="runs_left" min="1" max="299" step="1" placeholder="e.g. 38" value="{{ form_data.get('runs_left', '') }}" required>
+                                <span class="field-hint">Target minus current runs</span>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="balls_left">Balls Left <span class="required">*</span></label>
+                                <input type="number" name="balls_left" id="balls_left" min="1" max="120" step="1" placeholder="e.g. 24" value="{{ form_data.get('balls_left', '') }}" required>
+                                <span class="field-hint">Legal deliveries (1 to 120)</span>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="wickets">Wickets in Hand <span class="required">*</span></label>
+                                <input type="number" name="wickets" id="wickets" min="0" max="10" step="1" placeholder="e.g. 6" value="{{ form_data.get('wickets', '') }}" required>
+                                <span class="field-hint">Available batting wickets (0-10)</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 3: Run Rates -->
+                    <div class="form-group-section">
+                        <div class="section-title-bar">
+                            <h3 class="section-title">3. Scoring Rates</h3>
+                            <button type="button" class="btn-text-action" id="autoCalcBtn" title="Compute Run Rates based on Target, Runs Left, and Balls Left">
+                                ⚡ Auto-Calculate Rates
+                            </button>
+                        </div>
+                        <div class="grid-2">
+                            <div class="input-field">
+                                <label for="cur_run_rate">Current Run Rate (CRR) <span class="required">*</span></label>
+                                <input type="number" name="cur_run_rate" id="cur_run_rate" min="0" max="36" step="0.01" placeholder="e.g. 9.19" value="{{ form_data.get('cur_run_rate', '') }}" required>
+                                <span class="field-hint">Runs scored per over bowled</span>
+                            </div>
+
+                            <div class="input-field">
+                                <label for="req_run_rate">Required Run Rate (RRR) <span class="required">*</span></label>
+                                <input type="number" name="req_run_rate" id="req_run_rate" min="0" max="150" step="0.01" placeholder="e.g. 9.50" value="{{ form_data.get('req_run_rate', '') }}" required>
+                                <span class="field-hint">Runs needed per remaining over</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Form Action -->
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">
+                            <span class="btn-text">⚡ Compute Win Probability</span>
+                            <span class="spinner" id="spinner" style="display: none;"></span>
+                        </button>
+                        <button type="button" class="btn btn-secondary" id="sampleDataBtn">
+                            Load Realistic Sample
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <footer class="app-footer">
+        <div class="footer-container">
+            <p><strong>Predictive Analytics Project</strong> | CSD 403 – Cricket Match Outcome Prediction</p>
+            <p class="footer-tech">Powered by Scikit-Learn Pipeline & Tuned XGBoost Classifier | Python 3.13</p>
+        </div>
+    </footer>
+
+    <script>
+        // Auto-compute run rates helper
+        document.getElementById('autoCalcBtn').addEventListener('click', function() {
+            const target = parseFloat(document.getElementById('target_runs').value);
+            const runsLeft = parseFloat(document.getElementById('runs_left').value);
+            const ballsLeft = parseFloat(document.getElementById('balls_left').value);
+
+            if (!isNaN(runsLeft) && !isNaN(ballsLeft) && ballsLeft > 0) {
+                const rrr = (runsLeft * 6) / ballsLeft;
+                document.getElementById('req_run_rate').value = rrr.toFixed(2);
+            }
+
+            if (!isNaN(target) && !isNaN(runsLeft) && !isNaN(ballsLeft)) {
+                const ballsBowled = 120 - ballsLeft;
+                const runsScored = target - runsLeft;
+                if (ballsBowled > 0 && runsScored >= 0) {
+                    const crr = (runsScored * 6) / ballsBowled;
+                    document.getElementById('cur_run_rate').value = crr.toFixed(2);
+                }
+            }
+        });
+
+        // Load realistic sample match situation
+        document.getElementById('sampleDataBtn').addEventListener('click', function() {
+            document.getElementById('batting_team').value = 'Royal Challengers Bangalore';
+            document.getElementById('bowling_team').value = 'Chennai Super Kings';
+            document.getElementById('city').value = 'Bengaluru';
+            document.getElementById('target_runs').value = '185';
+            document.getElementById('runs_left').value = '38';
+            document.getElementById('balls_left').value = '24';
+            document.getElementById('wickets').value = '6';
+            document.getElementById('cur_run_rate').value = '9.19';
+            document.getElementById('req_run_rate').value = '9.50';
+        });
+
+        // Form submit loading spinner
+        document.getElementById('predictForm').addEventListener('submit', function() {
+            const btn = document.getElementById('submitBtn');
+            const spinner = document.getElementById('spinner');
+            btn.classList.add('loading');
+            spinner.style.display = 'inline-block';
+        });
+    </script>
+</body>
+</html>
