@@ -528,6 +528,6 @@ The project is packaged for deployment on Render as a Web Service:
 
 ---
 
-*Academic Project developed for **CSD 403 – Predictive Analytics Project**.*  
-**Author:** Aditya Kumar Singh  
-*B.Tech. (Hons.) Computer Science & Engineering (Data Science & Data Engineering)*
+*Predictive Analytics Project.*  
+Aditya Kumar Singh  
+*B.Tech. (Hons.) (Computer Science & Engineering - Data Science & Data Engineering)*
