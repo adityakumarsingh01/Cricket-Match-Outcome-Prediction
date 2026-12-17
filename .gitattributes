@@ -1,0 +1,9 @@
+# Normalize text line endings to LF across Windows, macOS, and Linux/Render
+* text=auto eol=lf
+
+# Explicitly mark binary artifacts
+*.pkl binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary

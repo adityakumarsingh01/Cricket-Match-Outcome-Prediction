@@ -6,6 +6,7 @@ from src.pipeline.predict_pipeline import CustomData, PredictPipeline
 from src.logger import logging
 
 app = Flask(__name__)
+app.config["TEMPLATES_AUTO_RELOAD"] = True
 
 # List of valid teams and cities matching training data distributions
 TEAMS = [
@@ -159,11 +160,25 @@ def index():
 
 @app.route("/predict", methods=["POST"])
 def predict():
-    """Handles match state submission, executes model inference, and renders the result."""
-    form_data = request.form.to_dict()
+    """Handles match state submission, executes model inference, and returns either HTML or JSON."""
+    is_ajax = (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or request.is_json
+        or "application/json" in request.headers.get("Accept", "")
+    )
+
+    if request.is_json:
+        form_data = request.get_json() or {}
+    else:
+        form_data = request.form.to_dict()
 
     cleaned_data, error_message = validate_prediction_input(form_data)
     if error_message:
+        if is_ajax:
+            return jsonify({
+                "status": "error",
+                "message": error_message
+            }), 400
         return render_template(
             "index.html",
             teams=TEAMS,
@@ -199,6 +214,51 @@ def predict():
             else cleaned_data["bowling_team"]
         )
 
+        # Derived match state metrics for enhanced analytics
+        target_runs = int(cleaned_data["target_runs"])
+        runs_left = int(cleaned_data["runs_left"])
+        balls_left = int(cleaned_data["balls_left"])
+        wickets = int(cleaned_data["wickets"])
+        cur_run_rate = float(cleaned_data["cur_run_rate"])
+        req_run_rate = float(cleaned_data["req_run_rate"])
+
+        current_score = max(0, target_runs - runs_left)
+        overs_left = round(balls_left / 6.0, 1)
+        rate_delta = round(cur_run_rate - req_run_rate, 2)
+        runs_per_ball = round(runs_left / balls_left, 2) if balls_left > 0 else 0.0
+
+        # Pressure classification logic
+        if req_run_rate >= 11.0 or wickets <= 3 or runs_left > (balls_left * 2):
+            chase_pressure = "HIGH"
+            pressure_color = "danger"
+            pressure_desc = "High pressure: Required scoring rate is steep or remaining batting resources are severely depleted."
+        elif req_run_rate <= 7.5 and wickets >= 6 and cur_run_rate >= (req_run_rate - 0.5):
+            chase_pressure = "LOW"
+            pressure_color = "success"
+            pressure_desc = "Low pressure: Chasing team controls the required trajectory with solid wickets in hand."
+        else:
+            chase_pressure = "MODERATE"
+            pressure_color = "amber"
+            pressure_desc = "Moderate pressure: Balanced run chase requiring sustained strike rotation and boundary conservation."
+
+        # Dynamic AI analytical insights
+        insights = []
+        if rate_delta >= 1.0:
+            insights.append(f"Favorable Run Rate: Current rate ({cur_run_rate:.2f}) leads required rate ({req_run_rate:.2f}) by +{rate_delta:.2f} rpo, easing boundary urgency.")
+        elif rate_delta <= -1.0:
+            insights.append(f"Accelerating Deficit: Current rate ({cur_run_rate:.2f}) trails required rate ({req_run_rate:.2f}) by {abs(rate_delta):.2f} rpo; immediate acceleration required.")
+        else:
+            insights.append(f"Balanced Scoring Pace: CRR ({cur_run_rate:.2f}) closely mirrors RRR ({req_run_rate:.2f}) with a narrow delta of {rate_delta:+.2f} rpo.")
+
+        if wickets >= 7:
+            insights.append(f"Abundant Wicket Reserves: {wickets} wickets remaining permits aggressive middle-overs boundary targeting.")
+        elif wickets <= 3:
+            insights.append(f"Depleted Batting Depth: Only {wickets} wickets left creates critical risk; another dismissal heavily compromises chase equity.")
+        else:
+            insights.append(f"Moderate Wicket Capital: {wickets} wickets in hand provides reasonable stability for death-over planning.")
+
+        insights.append(f"Delivery Economy: {runs_left} runs required from {balls_left} deliveries translates to {runs_per_ball:.2f} runs per ball ({overs_left} overs remaining).")
+
         prediction_payload = {
             "predicted_class": result.predicted_class,
             "predicted_winner": predicted_winner,
@@ -208,15 +268,29 @@ def predict():
             "loss_probability": loss_pct,
             "outcome_text": "Batting Team Wins" if result.predicted_class == 1 else "Bowling Team Wins / Batting Team Loses",
             "match_summary": {
-                "runs_left": int(cleaned_data["runs_left"]),
-                "balls_left": int(cleaned_data["balls_left"]),
-                "wickets": int(cleaned_data["wickets"]),
-                "target_runs": int(cleaned_data["target_runs"]),
-                "cur_run_rate": cleaned_data["cur_run_rate"],
-                "req_run_rate": cleaned_data["req_run_rate"],
-                "city": cleaned_data["city"]
+                "runs_left": runs_left,
+                "balls_left": balls_left,
+                "overs_left": overs_left,
+                "wickets": wickets,
+                "target_runs": target_runs,
+                "current_score": current_score,
+                "cur_run_rate": cur_run_rate,
+                "req_run_rate": req_run_rate,
+                "rate_delta": rate_delta,
+                "runs_per_ball": runs_per_ball,
+                "chase_pressure": chase_pressure,
+                "pressure_color": pressure_color,
+                "pressure_desc": pressure_desc,
+                "city": cleaned_data["city"],
+                "insights": insights
             }
         }
+
+        if is_ajax:
+            return jsonify({
+                "status": "success",
+                "prediction": prediction_payload
+            }), 200
 
         return render_template(
             "index.html",
@@ -229,6 +303,11 @@ def predict():
 
     except Exception as e:
         logging.error(f"Inference pipeline execution error: {e}")
+        if is_ajax:
+            return jsonify({
+                "status": "error",
+                "message": "An error occurred while generating match prediction. Please verify inputs."
+            }), 500
         return render_template(
             "index.html",
             teams=TEAMS,
