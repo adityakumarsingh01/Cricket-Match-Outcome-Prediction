@@ -9,6 +9,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    initIntroAnimation();
     initHero3DCanvas();
     init3DCardTilt();
     initRateCalculators();
@@ -863,4 +864,243 @@ function initActiveNavTracking() {
 
     window.addEventListener('scroll', updateActiveLink, { passive: true });
     updateActiveLink();
+}
+
+/* ==========================================================================
+   8. Cinematic Opening Letter-Grid Reveal Intro
+   ========================================================================== */
+function initIntroAnimation() {
+    const overlay = document.getElementById('introOverlay');
+    const gridEl = document.getElementById('introLetterGrid');
+    const taglineWrap = document.getElementById('introTaglineWrap');
+    const skipBtn = document.getElementById('introSkipBtn');
+
+    if (!overlay || !gridEl) {
+        document.documentElement.classList.remove('intro-active');
+        return;
+    }
+
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isCompact = window.innerWidth < 768;
+    const cols = isCompact ? 11 : 19;
+    const rows = isCompact ? 11 : 9;
+    const glyphs = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+%#Δ•';
+
+    gridEl.style.setProperty('--intro-cols', String(cols));
+
+    // Exact existing brand title laid out cleanly within the matrix
+    const targetLines = isCompact
+        ? [{ row: 4, text: 'IPL WIN' }, { row: 6, text: 'PREDICTOR' }]
+        : [{ row: 4, text: 'IPL WIN PREDICTOR' }];
+
+    const targetMap = new Map();
+    let orderIdx = 0;
+    const totalTargetChars = targetLines.reduce((acc, item) => acc + item.text.length, 0);
+
+    targetLines.forEach(({ row, text }) => {
+        const startCol = Math.floor((cols - text.length) / 2);
+        for (let i = 0; i < text.length; i++) {
+            const col = startCol + i;
+            const key = `${row}:${col}`;
+            // Lock letters smoothly between 850ms and 2450ms
+            const progress = totalTargetChars > 1 ? orderIdx / (totalTargetChars - 1) : 0;
+            const jitter = ((i * 37) % 140) - 70;
+            const lockAt = 850 + progress * 1500 + jitter;
+            targetMap.set(key, {
+                char: text[i],
+                isSpace: text[i] === ' ',
+                lockAt: Math.max(750, Math.min(2480, lockAt))
+            });
+            orderIdx++;
+        }
+    });
+
+    const centerCol = (cols - 1) / 2;
+    const centerRow = (rows - 1) / 2;
+    const maxDist = Math.hypot(centerCol, centerRow) || 1;
+
+    const fragment = document.createDocumentFragment();
+    const cells = [];
+
+    for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+            const el = document.createElement('span');
+            el.className = 'intro-cell';
+
+            const distNorm = Math.hypot(c - centerCol, r - centerRow) / maxDist;
+            const enterDelay = Math.round(distNorm * 280);
+            const exitDelay = Math.round(distNorm * 260);
+            el.style.setProperty('--cell-enter-delay', `${enterDelay}ms`);
+            el.style.setProperty('--cell-exit-delay', `${exitDelay}ms`);
+
+            const targetInfo = targetMap.get(`${r}:${c}`);
+            const isTarget = Boolean(targetInfo);
+
+            if (isTarget) {
+                el.classList.add('is-target');
+                if (targetInfo.isSpace) {
+                    el.classList.add('is-space');
+                    el.textContent = '';
+                } else {
+                    el.textContent = prefersReducedMotion
+                        ? targetInfo.char
+                        : glyphs[Math.floor(Math.random() * glyphs.length)];
+                }
+            } else {
+                if ((r * cols + c) % 7 === 0) {
+                    el.classList.add('is-glint');
+                }
+                el.textContent = prefersReducedMotion && (r + c) % 2 === 0
+                    ? '•'
+                    : glyphs[Math.floor(Math.random() * glyphs.length)];
+            }
+
+            fragment.appendChild(el);
+            cells.push({
+                el,
+                isTarget,
+                isSpace: targetInfo ? targetInfo.isSpace : false,
+                targetChar: targetInfo ? targetInfo.char : '',
+                lockAt: targetInfo ? targetInfo.lockAt : Infinity,
+                locked: false
+            });
+        }
+    }
+
+    gridEl.appendChild(fragment);
+
+    let finished = false;
+    let rafId = null;
+    const timers = [];
+
+    function scheduleTimer(fn, delay) {
+        const id = setTimeout(fn, delay);
+        timers.push(id);
+        return id;
+    }
+
+    function cleanupOverlay() {
+        document.documentElement.classList.remove('intro-active');
+        overlay.setAttribute('aria-hidden', 'true');
+        if (overlay.parentNode) {
+            overlay.parentNode.removeChild(overlay);
+        }
+    }
+
+    function finishIntro(immediate) {
+        if (finished) return;
+        finished = true;
+
+        if (rafId) cancelAnimationFrame(rafId);
+        timers.forEach(clearTimeout);
+        document.removeEventListener('keydown', onIntroKeyDown);
+
+        if (immediate) {
+            overlay.classList.add('is-dissolving');
+            overlay.classList.add('is-exiting');
+            setTimeout(cleanupOverlay, 480);
+            return;
+        }
+
+        overlay.classList.add('is-dissolving');
+        scheduleTimer(() => {
+            overlay.classList.add('is-exiting');
+        }, 240);
+        scheduleTimer(cleanupOverlay, 900);
+    }
+
+    function onIntroKeyDown(e) {
+        if (e.key === 'Escape') {
+            finishIntro(true);
+        }
+    }
+
+    if (skipBtn) {
+        skipBtn.addEventListener('click', () => finishIntro(true));
+    }
+    document.addEventListener('keydown', onIntroKeyDown);
+
+    // Failsafe to ensure page is always interactive even if backgrounded
+    scheduleTimer(() => {
+        if (!finished) finishIntro(true);
+    }, 5000);
+
+    // Accessible reduced-motion path: crisp static brand lock -> gentle fade
+    if (prefersReducedMotion) {
+        cells.forEach(cell => {
+            cell.el.classList.add('is-visible');
+            if (cell.isTarget && !cell.isSpace) {
+                cell.el.textContent = cell.targetChar;
+                cell.el.classList.add('is-locked');
+            }
+        });
+        overlay.classList.add('is-calming');
+        if (taglineWrap) taglineWrap.classList.add('is-visible');
+        scheduleTimer(() => {
+            overlay.classList.add('is-exiting');
+            scheduleTimer(cleanupOverlay, 300);
+        }, 650);
+        return;
+    }
+
+    // Phase 1 (0 - 0.5s): Staggered reveal of random letter grid
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            cells.forEach(cell => cell.el.classList.add('is-visible'));
+        });
+    });
+
+    // Phase 2 & 3 (0.5s - 3.0s): Controlled shuffle + intelligent target lock-in
+    const startTime = performance.now();
+    let lastShuffleTime = startTime;
+    let calmed = false;
+
+    function tick(now) {
+        if (finished) return;
+        const elapsed = Math.max(0, now - startTime);
+
+        // Lock target letters when their staggered timestamp arrives
+        for (let i = 0; i < cells.length; i++) {
+            const cell = cells[i];
+            if (cell.isTarget && !cell.locked && elapsed >= cell.lockAt) {
+                cell.locked = true;
+                if (!cell.isSpace) {
+                    cell.el.textContent = cell.targetChar;
+                }
+                cell.el.classList.add('is-locked');
+            }
+        }
+
+        // Throttle random character shuffling (~75ms) to keep CPU low
+        if (elapsed < 2920 && now - lastShuffleTime >= 75) {
+            lastShuffleTime = now;
+            for (let i = 0; i < cells.length; i++) {
+                const cell = cells[i];
+                if (cell.locked || cell.isSpace) continue;
+
+                // Calm background shuffle rate once the brand name is nearly complete
+                const chance = elapsed > 2450 ? 0.08 : (cell.isTarget ? 0.85 : 0.28);
+                if (Math.random() < chance) {
+                    cell.el.textContent = glyphs[Math.floor(Math.random() * glyphs.length)];
+                }
+            }
+        }
+
+        // Phase 3 (2.48s - 3.02s): Dim matrix background and reveal tagline sharply
+        if (!calmed && elapsed >= 2480) {
+            calmed = true;
+            overlay.classList.add('is-calming');
+            if (taglineWrap) taglineWrap.classList.add('is-visible');
+        }
+
+        // Phase 4 (3.02s - 3.7s): Seamless grid dissolve + overlay transition into homepage
+        if (elapsed >= 3020) {
+            finishIntro(false);
+            return;
+        }
+
+        rafId = requestAnimationFrame(tick);
+    }
+
+    rafId = requestAnimationFrame(tick);
 }

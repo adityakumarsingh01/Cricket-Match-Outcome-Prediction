@@ -12,6 +12,27 @@
 </head>
 
 <body id="dashboard">
+    {% if not prediction %}
+    <!-- Cinematic Opening Letter-Grid Reveal Intro -->
+    <div class="intro-overlay" id="introOverlay" role="region" aria-label="Opening animation: IPL Win Predictor">
+        <div class="intro-ambient-backdrop"></div>
+        <div class="intro-grid-stage">
+            <div class="intro-letter-grid" id="introLetterGrid" aria-hidden="true"></div>
+            <div class="intro-tagline-wrap" id="introTaglineWrap">
+                <span class="intro-divider"></span>
+                <span class="intro-tagline">AI-Powered Cricket Analytics</span>
+                <span class="intro-divider"></span>
+            </div>
+        </div>
+        <button type="button" class="intro-skip-btn" id="introSkipBtn" aria-label="Skip opening animation">
+            Skip Intro →
+        </button>
+    </div>
+    <script>
+        document.documentElement.classList.add('intro-active');
+    </script>
+    {% endif %}
+
     <!-- Atmospheric Ambient Lighting & Grid Overlay -->
     <div class="ambient-grid"></div>
     <div class="ambient-glow glow-cyan"></div>
