@@ -9,6 +9,7 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    initThemeControls();
     initIntroAnimation();
     initHero3DCanvas();
     init3DCardTilt();
@@ -18,6 +19,94 @@ document.addEventListener('DOMContentLoaded', () => {
     initScrollReveal();
     initActiveNavTracking();
 });
+
+/* ==========================================================================
+   Appearance Preferences
+   ========================================================================== */
+function initThemeControls() {
+    const root = document.documentElement;
+    const toggle = document.getElementById('appearanceToggle');
+    const icons = Array.from(document.querySelectorAll('[data-theme-icon]'));
+    const storageKey = 'ipl-win-predictor-theme';
+    const validThemes = ['light', 'dark', 'system'];
+    const colorScheme = window.matchMedia
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+    let transitionTimer;
+
+    if (!toggle || !icons.length) return;
+
+    function nextTheme(mode, resolvedTheme) {
+        const systemTheme = colorScheme && colorScheme.matches ? 'dark' : 'light';
+        if (mode === 'system') return resolvedTheme === 'dark' ? 'light' : 'dark';
+        return mode === systemTheme ? 'system' : systemTheme;
+    }
+
+    function applyTheme(mode, animate) {
+        const resolvedTheme = mode === 'system'
+            ? (colorScheme && colorScheme.matches ? 'dark' : 'light')
+            : mode;
+
+        if (animate) {
+            root.classList.add('theme-transitioning');
+            window.clearTimeout(transitionTimer);
+            transitionTimer = window.setTimeout(() => {
+                root.classList.remove('theme-transitioning');
+            }, 280);
+        }
+
+        root.dataset.themeMode = mode;
+        root.dataset.theme = resolvedTheme;
+        root.dispatchEvent(new Event('themechange'));
+        icons.forEach(icon => {
+            if (icon.dataset.themeIcon === mode) {
+                icon.removeAttribute('hidden');
+            } else {
+                icon.setAttribute('hidden', '');
+            }
+        });
+        const nextMode = nextTheme(mode, resolvedTheme);
+        const titleCase = value => value.charAt(0).toUpperCase() + value.slice(1);
+        const currentLabel = titleCase(mode);
+        const nextLabel = titleCase(nextMode);
+        toggle.setAttribute(
+            'aria-label',
+            `Switch theme. Current theme: ${currentLabel}. Next theme: ${nextLabel}.`
+        );
+        toggle.title = `Theme: ${currentLabel} - click to switch to ${nextLabel}`;
+    }
+
+    function selectTheme(mode) {
+        if (!validThemes.includes(mode)) return;
+        applyTheme(mode, true);
+
+        try {
+            window.localStorage.setItem(storageKey, mode);
+        } catch (error) {
+            console.error('Theme preference could not be saved to localStorage.', error);
+        }
+    }
+
+    const initialMode = validThemes.includes(root.dataset.themeMode)
+        ? root.dataset.themeMode
+        : 'system';
+    applyTheme(initialMode, false);
+
+    toggle.addEventListener('click', () => {
+        selectTheme(nextTheme(root.dataset.themeMode, root.dataset.theme));
+    });
+
+    if (colorScheme) {
+        const handleSystemThemeChange = () => {
+            if (root.dataset.themeMode === 'system') applyTheme('system', true);
+        };
+        if (typeof colorScheme.addEventListener === 'function') {
+            colorScheme.addEventListener('change', handleSystemThemeChange);
+        } else if (typeof colorScheme.addListener === 'function') {
+            colorScheme.addListener(handleSystemThemeChange);
+        }
+    }
+}
 
 /* ==========================================================================
    1. Interactive 3D Particle Cricket Sphere (Canvas)
@@ -32,6 +121,17 @@ function initHero3DCanvas() {
     let mouseX = 0, mouseY = 0;
     let targetRotX = 0.003, targetRotY = 0.005;
     let rotX = 0, rotY = 0;
+    let accentCyan;
+    let accentViolet;
+
+    function updateThemeColors() {
+        const styles = window.getComputedStyle(document.documentElement);
+        accentCyan = styles.getPropertyValue('--accent-cyan').trim() || '#00D4FF';
+        accentViolet = styles.getPropertyValue('--accent-violet').trim() || '#7C5CFF';
+    }
+
+    updateThemeColors();
+    document.documentElement.addEventListener('themechange', updateThemeColors);
 
     // Resize canvas to match display container
     function resize() {
@@ -56,8 +156,7 @@ function initHero3DCanvas() {
             x: radius * Math.cos(theta) * Math.sin(phi),
             y: radius * Math.sin(theta) * Math.sin(phi),
             z: radius * Math.cos(phi),
-            isSeam: false,
-            color: 'rgba(0, 212, 255, 0.65)'
+            isSeam: false
         });
     }
 
@@ -74,8 +173,7 @@ function initHero3DCanvas() {
             x: x,
             y: y,
             z: z,
-            isSeam: true,
-            color: 'rgba(124, 92, 255, 0.95)'
+            isSeam: true
         });
     }
 
@@ -142,8 +240,7 @@ function initHero3DCanvas() {
                 z: z2,
                 scale: scale,
                 alpha: alpha,
-                isSeam: p.isSeam,
-                color: p.color
+                isSeam: p.isSeam
             });
         }
 
@@ -163,9 +260,11 @@ function initHero3DCanvas() {
                 }
             }
         }
-        ctx.strokeStyle = 'rgba(124, 92, 255, 0.25)';
+        ctx.strokeStyle = accentViolet;
+        ctx.globalAlpha = 0.25;
         ctx.lineWidth = 1;
         ctx.stroke();
+        ctx.globalAlpha = 1;
 
         // Draw particles
         for (let i = 0; i < projected.length; i++) {
@@ -176,16 +275,19 @@ function initHero3DCanvas() {
             ctx.arc(pt.x, pt.y, Math.max(0.8, size), 0, Math.PI * 2);
 
             if (pt.isSeam) {
-                ctx.fillStyle = `rgba(124, 92, 255, ${pt.alpha})`;
-                ctx.shadowColor = '#7C5CFF';
+                ctx.fillStyle = accentViolet;
+                ctx.globalAlpha = pt.alpha;
+                ctx.shadowColor = accentViolet;
                 ctx.shadowBlur = 8;
             } else {
-                ctx.fillStyle = `rgba(0, 212, 255, ${pt.alpha * 0.8})`;
-                ctx.shadowColor = '#00D4FF';
+                ctx.fillStyle = accentCyan;
+                ctx.globalAlpha = pt.alpha * 0.8;
+                ctx.shadowColor = accentCyan;
                 ctx.shadowBlur = 4;
             }
 
             ctx.fill();
+            ctx.globalAlpha = 1;
         }
         ctx.shadowBlur = 0;
 

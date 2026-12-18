@@ -463,7 +463,8 @@ The application features:
 - Interactive dropdowns for IPL teams and match cities.
 - Real-time "Auto-Calculate Rates" helper.
 - Instant "Load Realistic Sample" button.
-- Responsive dark-theme probability gauge with match situation chips.
+- Responsive light and dark probability gauge with match situation chips.
+- One-click Light/Dark/System theme toggle, saved in the browser and synced with the device in System mode.
 - Health probe endpoint at `http://127.0.0.1:5000/health`.
 
 ---

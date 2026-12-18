@@ -1,6 +1,6 @@
 /* ==========================================================================
-   IPL Win Predictor - Premium Dark AI SaaS Analytics Dashboard
-   Theme: Precision Sports Analytics / Dark Glassmorphism
+   IPL Win Predictor - Premium AI Sports Analytics Dashboard
+   Theme: Precision Sports Analytics / Adaptive Glassmorphism
    Colors: #080D19, #0E1728, #121E32, #18263D, #00D4FF, #7C5CFF, #16C784, #FF5B6E
    ========================================================================== */
 
@@ -30,8 +30,8 @@
     
     --text-primary: #F4F7FB;
     --text-secondary: #94A3B8;
-    --text-muted: #64748B;
-    --text-ghost: #475569;
+    --text-muted: #8A97A8;
+    --text-ghost: #8492A6;
     
     --font-heading: 'Cambria', 'Georgia', serif;
     --font-body: 'Cambria', 'Georgia', serif;
@@ -3099,5 +3099,291 @@ html.intro-active body {
     body.reveal-enabled .reveal-section {
         opacity: 1;
         transform: none;
+    }
+}
+
+/* ==========================================================================
+   APPEARANCE SETTINGS & LIGHT COLOR SCHEME
+   ========================================================================== */
+:root {
+    color-scheme: dark;
+}
+
+html[data-theme="light"] {
+    color-scheme: light;
+    --bg-base: #F4F7FB;
+    --bg-surface: #FFFFFF;
+    --bg-card: #FFFFFF;
+    --bg-card-elevated: #F8FAFC;
+    --bg-card-hover: #EEF2F7;
+    --bg-input: #FFFFFF;
+
+    --border-subtle: rgba(57, 72, 94, 0.13);
+    --border-card: rgba(57, 72, 94, 0.19);
+    --border-accent: rgba(0, 115, 157, 0.32);
+    --border-focus: #00739D;
+
+    --accent-cyan: #00739D;
+    --accent-cyan-glow: rgba(0, 115, 157, 0.16);
+    --accent-violet: #6545CB;
+    --accent-violet-glow: rgba(101, 69, 203, 0.15);
+
+    --status-success: #087A4B;
+    --status-success-glow: rgba(8, 122, 75, 0.18);
+    --status-danger: #BA3443;
+    --status-danger-glow: rgba(186, 52, 67, 0.18);
+    --status-amber: #915900;
+
+    --text-primary: #182332;
+    --text-secondary: #48576A;
+    --text-muted: #627186;
+    --text-ghost: #627186;
+
+    --shadow-card: 0 12px 32px -12px rgba(34, 49, 69, 0.14), 0 0 0 1px var(--border-card);
+    --shadow-elevated: 0 20px 46px -16px rgba(34, 49, 69, 0.2), 0 0 0 1px var(--border-accent);
+}
+
+.appearance-toggle {
+    width: 40px;
+    height: 40px;
+    display: inline-grid;
+    place-items: center;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.appearance-toggle:hover {
+    color: var(--accent-cyan);
+    border-color: var(--border-subtle);
+    background: var(--bg-surface);
+}
+
+.appearance-toggle svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.appearance-toggle svg[hidden] {
+    display: none;
+}
+
+.appearance-toggle:focus-visible {
+    outline: 3px solid var(--accent-cyan);
+    outline-offset: 3px;
+}
+
+html.theme-transitioning *,
+html.theme-transitioning *::before,
+html.theme-transitioning *::after {
+    transition-property: background-color, background-image, color, border-color, box-shadow, fill, stroke !important;
+    transition-duration: 240ms !important;
+    transition-timing-function: ease !important;
+}
+
+html[data-theme="light"] body {
+    background-color: var(--bg-base);
+}
+
+html[data-theme="light"] .ambient-grid {
+    opacity: 0.42;
+}
+
+html[data-theme="light"] .ambient-glow {
+    opacity: 0.055;
+}
+
+html[data-theme="light"] .navbar {
+    background: rgba(248, 250, 252, 0.92);
+    border-bottom-color: var(--border-subtle);
+    box-shadow: 0 8px 28px rgba(34, 49, 69, 0.08);
+}
+
+html[data-theme="light"] .nav-link:hover,
+html[data-theme="light"] .nav-link.active,
+html[data-theme="light"] .btn-tool:hover,
+html[data-theme="light"] .intro-skip-btn:hover,
+html[data-theme="light"] .intro-skip-btn:focus-visible {
+    color: var(--text-primary);
+}
+
+html[data-theme="light"] .metric-card,
+html[data-theme="light"] .canvas-glass-card,
+html[data-theme="light"] .dashboard-form-card,
+html[data-theme="light"] .insights-card,
+html[data-theme="light"] .metric-summary-box,
+html[data-theme="light"] .confusion-card,
+html[data-theme="light"] .pipe-step,
+html[data-theme="light"] .about-card {
+    background: linear-gradient(160deg, var(--bg-card) 0%, var(--bg-card-elevated) 100%);
+    box-shadow: var(--shadow-card);
+}
+
+html[data-theme="light"] .result-card-elevated {
+    background: linear-gradient(180deg, var(--bg-card) 0%, var(--bg-card-elevated) 100%);
+}
+
+html[data-theme="light"] .hero-headline {
+    text-shadow: 0 8px 32px rgba(34, 49, 69, 0.1);
+}
+
+html[data-theme="light"] .gradient-text {
+    background-image: linear-gradient(135deg, #006A8F 0%, #6545CB 100%);
+}
+
+html[data-theme="light"] .step-num {
+    background-image: linear-gradient(135deg, #006A8F, #6545CB);
+}
+
+html[data-theme="light"] .hero-note,
+html[data-theme="light"] .canvas-header,
+html[data-theme="light"] .canvas-footer,
+html[data-theme="light"] .venue-pill,
+html[data-theme="light"] .academic-disclaimer-box,
+html[data-theme="light"] .benchmark-row,
+html[data-theme="light"] .insights-explanation,
+html[data-theme="light"] .cm-table thead th,
+html[data-theme="light"] .cm-row-header,
+html[data-theme="light"] .pill,
+html[data-theme="light"] .mobile-menu {
+    background-color: var(--bg-surface);
+}
+
+html[data-theme="light"] .benchmark-row.highlight-row {
+    background: linear-gradient(90deg, rgba(0, 115, 157, 0.09), var(--bg-surface) 72%);
+}
+
+html[data-theme="light"] .app-footer {
+    background: rgba(248, 250, 252, 0.94);
+}
+
+html[data-theme="light"] .meter-track,
+html[data-theme="light"] .progress-track,
+html[data-theme="light"] .rate-track,
+html[data-theme="light"] .resource-track {
+    background: #E5EAF1;
+    box-shadow: inset 0 1px 2px rgba(34, 49, 69, 0.12);
+}
+
+html[data-theme="light"] .text-input:focus,
+html[data-theme="light"] .select-wrapper select:focus {
+    background-color: var(--bg-input);
+}
+
+html[data-theme="light"] .alert {
+    background: rgba(186, 52, 67, 0.08);
+    color: #842735;
+}
+
+html[data-theme="light"] .analysis-modal-backdrop {
+    background: rgba(23, 33, 48, 0.48);
+}
+
+html[data-theme="light"] .analysis-modal-dialog {
+    background: radial-gradient(circle at top right, rgba(0, 115, 157, 0.06), transparent 45%),
+                radial-gradient(circle at bottom left, rgba(101, 69, 203, 0.05), transparent 45%),
+                linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%);
+    border-color: var(--border-card);
+    border-top-color: var(--accent-cyan);
+    box-shadow: 0 32px 72px rgba(23, 33, 48, 0.24), 0 0 0 1px var(--border-subtle);
+    scrollbar-color: rgba(0, 115, 157, 0.3) #E5EAF1;
+}
+
+html[data-theme="light"] .analysis-modal-dialog::-webkit-scrollbar-track {
+    background: #E5EAF1;
+}
+
+html[data-theme="light"] .modal-gauge-card,
+html[data-theme="light"] .modal-outcome-card {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme="light"] .equity-card,
+html[data-theme="light"] .analytics-card,
+html[data-theme="light"] .resource-card,
+html[data-theme="light"] .ai-insight-item,
+html[data-theme="light"] .b-stat {
+    background: #FFFFFF;
+}
+
+html[data-theme="light"] .modal-section-container,
+html[data-theme="light"] .modal-model-benchmark-card {
+    background: rgba(238, 242, 247, 0.8);
+}
+
+html[data-theme="light"] .pressure-metrics-row {
+    background: rgba(238, 242, 247, 0.72);
+}
+
+html[data-theme="light"] .modal-title,
+html[data-theme="light"] .modal-inner-title,
+html[data-theme="light"] .donut-center-prob,
+html[data-theme="light"] .legend-val,
+html[data-theme="light"] .resource-stat,
+html[data-theme="light"] .benchmark-mini-title,
+html[data-theme="light"] .highlight-white {
+    color: var(--text-primary);
+}
+
+html[data-theme="light"] .modal-close-btn {
+    background: rgba(34, 49, 69, 0.04);
+}
+
+html[data-theme="light"] .modal-close-btn:hover {
+    color: #FFFFFF;
+}
+
+html[data-theme="light"] .gauge-track,
+html[data-theme="light"] .donut-base {
+    stroke: rgba(72, 87, 106, 0.16);
+}
+
+html[data-theme="light"] #winGaugeGrad stop:first-child {
+    stop-color: var(--status-success);
+}
+
+html[data-theme="light"] #winGaugeGrad stop:last-child,
+html[data-theme="light"] #donutWinGrad stop:first-child {
+    stop-color: var(--accent-cyan);
+}
+
+html[data-theme="light"] #donutWinGrad stop:last-child {
+    stop-color: #285CA8;
+}
+
+html[data-theme="light"] #lossGaugeGrad stop:first-child,
+html[data-theme="light"] #donutLossGrad stop:first-child {
+    stop-color: var(--status-danger);
+}
+
+html[data-theme="light"] #lossGaugeGrad stop:last-child,
+html[data-theme="light"] #donutLossGrad stop:last-child {
+    stop-color: var(--status-amber);
+}
+
+html[data-theme="light"] .intro-cell.is-target.is-locked:not(.is-space) {
+    color: var(--text-primary);
+    box-shadow: 0 0 18px rgba(0, 115, 157, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+html[data-theme="light"] .intro-skip-btn {
+    background: rgba(255, 255, 255, 0.82);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.theme-transitioning *,
+    html.theme-transitioning *::before,
+    html.theme-transitioning *::after {
+        transition-duration: 0.01ms !important;
     }
 }
