@@ -572,7 +572,7 @@ https://cricket-match-outcome-prediction.onrender.com
 
 ---
 
-**Predictive Analytics Project**
-Aditya Kumar Singh
-**B.Tech. (Hons.) (Computer Science & Engineering - Data Science & Data Engineering)**
+**Predictive Analytics Project**  
+Aditya Kumar Singh  
+**B.Tech. (Hons.) (Computer Science & Engineering - Data Science & Data Engineering)**  
 [EMAIL](mailto:adityasingh81201@gmail.com) | [PORTFOLIO](https://portfolio-ecru-one-nzr8n36bhi.vercel.app/)
