@@ -89,7 +89,7 @@ function initThemeControls() {
 
     const initialMode = validThemes.includes(root.dataset.themeMode)
         ? root.dataset.themeMode
-        : 'system';
+        : 'dark';
     applyTheme(initialMode, false);
 
     toggle.addEventListener('click', () => {
@@ -331,7 +331,6 @@ function init3DCardTilt() {
    ========================================================================== */
 function initAnalysisModal() {
     const modalBackdrop = document.getElementById('analysisModalBackdrop');
-    const modalDialog = document.getElementById('analysisModalDialog');
     const closeBtn = document.getElementById('modalCloseBtn');
     const editBtn = document.getElementById('modalEditBtn');
     const resetBtn = document.getElementById('modalResetBtn');
@@ -344,6 +343,14 @@ function initAnalysisModal() {
 
     // Current active prediction data cache for report download
     let currentPrediction = null;
+    const initialPredictionData = document.getElementById('initialPredictionData');
+    if (initialPredictionData && initialPredictionData.textContent.trim()) {
+        try {
+            currentPrediction = JSON.parse(initialPredictionData.textContent);
+        } catch (error) {
+            console.error('Server-rendered prediction data could not be read.', error);
+        }
+    }
     let gaugeTimeoutId = null;
     let gaugeRafId = null;
     let donutTimeoutId = null;
@@ -351,14 +358,22 @@ function initAnalysisModal() {
     function closeModal() {
         if (!modalBackdrop) return;
         modalBackdrop.classList.remove('active');
+        modalBackdrop.setAttribute('aria-hidden', 'true');
+        modalBackdrop.setAttribute('inert', '');
+        document.documentElement.classList.remove('modal-open');
         document.body.style.overflow = '';
+        if (submitBtn) submitBtn.focus({ preventScroll: true });
     }
 
     function openModal() {
         if (!modalBackdrop) return;
-        if (modalDialog) modalDialog.scrollTop = 0;
+        modalBackdrop.scrollTop = 0;
+        modalBackdrop.removeAttribute('inert');
+        modalBackdrop.setAttribute('aria-hidden', 'false');
         modalBackdrop.classList.add('active');
+        document.documentElement.classList.add('modal-open');
         document.body.style.overflow = 'hidden';
+        if (closeBtn) closeBtn.focus({ preventScroll: true });
     }
 
     // Animate circular gauge
@@ -584,14 +599,16 @@ function initAnalysisModal() {
         const rwSub = document.getElementById('resourceWicketsSub');
         if (rwText) rwText.textContent = `${pred.match_summary.wickets} / 10`;
         if (rwFill) rwFill.style.width = `${pred.match_summary.wickets * 10}%`;
-        if (rwSub) rwSub.textContent = `${10 - pred.match_summary.wickets} wickets lost so far`;
+        if (rwSub) rwSub.textContent = `${pred.match_summary.wickets_lost} wickets lost so far`;
 
         const rbText = document.getElementById('resourceBallsText');
         const rbFill = document.getElementById('resourceBallsFill');
         const rbSub = document.getElementById('resourceBallsSub');
         if (rbText) rbText.textContent = `${pred.match_summary.balls_left} / 120 balls`;
         if (rbFill) rbFill.style.width = `${(pred.match_summary.balls_left / 120) * 100}%`;
-        if (rbSub) rbSub.textContent = `${pred.match_summary.overs_left.toFixed(1)} overs left in innings`;
+        if (rbSub) {
+            rbSub.textContent = `${pred.match_summary.overs_completed} overs completed · ${pred.match_summary.overs_left.toFixed(1)} overs left`;
+        }
 
         const rsText = document.getElementById('resourceScoreText');
         const rsFill = document.getElementById('resourceScoreFill');
@@ -633,83 +650,39 @@ function initAnalysisModal() {
     }
 
     // Report download handler
-    function downloadReport() {
-        const p = currentPrediction || {
-            batting_team: document.getElementById('modalBattingTeam')?.textContent || 'Chasing Team',
-            bowling_team: document.getElementById('modalBowlingTeam')?.textContent || 'Defending Team',
-            win_probability: parseFloat(document.getElementById('modalGaugeVal')?.textContent || '88.66'),
-            loss_probability: parseFloat(document.getElementById('modalSplitLossProb')?.textContent || '11.34'),
-            predicted_winner: document.getElementById('modalWinnerName')?.textContent || 'Winner',
-            match_summary: {
-                city: document.getElementById('modalVenue')?.textContent.replace('Venue: ', '') || 'Bengaluru',
-                target_runs: document.getElementById('chipTargetRuns')?.textContent || '185',
-                runs_left: document.getElementById('chipRunsLeft')?.textContent || '38',
-                balls_left: document.getElementById('chipBallsLeft')?.textContent || '24',
-                wickets: document.getElementById('chipWickets')?.textContent || '6',
-                cur_run_rate: document.getElementById('chipCurRate')?.textContent || '9.19',
-                req_run_rate: document.getElementById('chipReqRate')?.textContent || '9.50',
-                chase_pressure: document.getElementById('modalEquityPressure')?.textContent || 'MODERATE'
+    async function downloadReport() {
+        if (!currentPrediction) {
+            alert('Generate a match prediction before downloading the analysis report.');
+            return;
+        }
+
+        if (downloadBtn) downloadBtn.disabled = true;
+        try {
+            const response = await fetch('/report', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Accept': 'application/pdf, application/json' },
+                body: JSON.stringify({ prediction: currentPrediction })
+            });
+            if (!response.ok) {
+                const error = await response.json();
+                throw new Error(error.message || 'The analysis report could not be generated.');
             }
-        };
 
-        const timestamp = new Date().toLocaleString();
-        const reportContent = `================================================================================
-IPL SECOND-INNINGS RUN CHASE OUTCOME ANALYSIS REPORT
-AI-Powered Sports Analytics Engine (XGBoost Pipeline)
-Generated on: ${timestamp}
-================================================================================
-
-1. MATCH CONTEXT & SCENARIO
---------------------------------------------------------------------------------
-Chasing Team (Batting) : ${p.batting_team}
-Defending Team (Bowling): ${p.bowling_team}
-Venue City             : ${p.match_summary.city}
-Target Total           : ${p.match_summary.target_runs} runs
-Runs Required          : ${p.match_summary.runs_left} runs
-Balls Remaining        : ${p.match_summary.balls_left} deliveries
-Wickets Remaining      : ${p.match_summary.wickets} in hand
-Current Run Rate (CRR) : ${p.match_summary.cur_run_rate} rpo
-Required Run Rate (RRR): ${p.match_summary.req_run_rate} rpo
-Chase Pressure Rating  : ${p.match_summary.chase_pressure}
-
-2. MODEL PREDICTION & WIN/LOSS PROBABILITY
---------------------------------------------------------------------------------
-Projected Winner       : ${p.predicted_winner}
-Batting Win Probability: ${p.win_probability}%
-Bowling Win Probability: ${p.loss_probability}%
-
-3. HELD-OUT TEST BENCHMARK SPECIFICATIONS
---------------------------------------------------------------------------------
-Classifier Architecture: Scikit-learn Pipeline (ColumnTransformer + XGBoost)
-Test Sample Count      : 14,233 ball-by-ball deliveries
-Test Accuracy          : 97.55% (13,884 / 14,233 correct)
-Test ROC-AUC           : 99.75%
-Test Precision         : 97.07%
-Test Recall            : 98.30%
-Test F1-Score          : 97.68%
-Cross-Validation Mean  : 0.99948 ROC-AUC (5-Fold Stratified CV)
-Best Hyperparameters   : n_estimators = 200, max_depth = 5
-
-4. ACADEMIC LIMITATION DISCLAIMER
---------------------------------------------------------------------------------
-The underlying dataset lacks an explicit match_id column. Stratified 
-cross-validation was performed at the delivery level. Predictions reflect
-model estimates based on instantaneous run chase parameters and are not
-guaranteed live match outcomes.
-
-================================================================================
-IPL Win Predictor • Final Year B.Tech CSE Data Science & Data Engineering Project
-================================================================================`;
-
-        const blob = new Blob([reportContent], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `IPL_Chase_Analysis_${p.batting_team.replace(/\s+/g, '_')}_vs_${p.bowling_team.replace(/\s+/g, '_')}.txt`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = 'IPL_Match_Analysis.pdf';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            console.error('PDF report generation failed:', error);
+            alert(error.message || 'The analysis report could not be generated.');
+        } finally {
+            if (downloadBtn) downloadBtn.disabled = false;
+        }
     }
 
     // Form submission interception
@@ -800,7 +773,9 @@ IPL Win Predictor • Final Year B.Tech CSE Data Science & Data Engineering Proj
 
     // Initial check: if modal is already active via server template rendering (e.g. standard POST / refresh)
     if (modalBackdrop && modalBackdrop.classList.contains('active')) {
+        document.documentElement.classList.add('modal-open');
         document.body.style.overflow = 'hidden';
+        if (closeBtn) closeBtn.focus({ preventScroll: true });
         const ring = document.getElementById('modalGaugeRing');
         const rawProb = ring ? ring.getAttribute('data-probability') : null;
         const parsedProb = rawProb !== null && rawProb !== '' ? parseFloat(rawProb) : NaN;
@@ -835,8 +810,8 @@ function initRateCalculators() {
             if (!isNaN(target) && !isNaN(runsLeft) && !isNaN(ballsLeft)) {
                 const ballsBowled = 120 - ballsLeft;
                 const runsScored = target - runsLeft;
-                if (ballsBowled > 0 && runsScored >= 0) {
-                    const crr = (runsScored * 6) / ballsBowled;
+                if (ballsBowled >= 0 && runsScored >= 0) {
+                    const crr = ballsBowled > 0 ? (runsScored * 6) / ballsBowled : 0;
                     const crrField = document.getElementById('cur_run_rate');
                     if (crrField) crrField.value = crr.toFixed(2);
                 }

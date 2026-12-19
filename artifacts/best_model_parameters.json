@@ -1,18 +1,12 @@
 {
-    "selected_model": "XGBoost",
-    "best_cv_roc_auc": 0.99721,
+    "selected_model": "Logistic Regression",
+    "best_cv_roc_auc": 0.86156,
+    "cross_validation_method": "5-fold StratifiedGroupKFold",
+    "cross_validation_scoring": "roc_auc",
     "best_hyperparameters": {
-        "colsample_bytree": 0.8,
-        "learning_rate": 0.1,
-        "max_depth": 5,
-        "n_estimators": 200,
-        "subsample": 0.8
+        "C": 0.01
     },
     "pipeline_grid_params": {
-        "model__colsample_bytree": 0.8,
-        "model__learning_rate": 0.1,
-        "model__max_depth": 5,
-        "model__n_estimators": 200,
-        "model__subsample": 0.8
+        "model__C": 0.01
     }
 }

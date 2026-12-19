@@ -2,36 +2,41 @@
 CRICKET MATCH OUTCOME PREDICTION: UNIT 5 FINAL EVALUATION REPORT
 ======================================================================
 
+Selected Classifier: Logistic Regression
 Evaluation Target: 'result' (0 = Loss, 1 = Win)
-Test Dataset Samples: 14,233
+Test Dataset Samples: 14,249
 
 --- CROSS-VALIDATION VS TEST PERFORMANCE ---
-Best 5-Fold CV ROC-AUC : 0.99721
-Final Test ROC-AUC     : 0.99749
-ROC-AUC Difference     : +0.00028
+Tuned 5-Fold Grouped CV ROC-AUC : 0.86156
+Held-out Test ROC-AUC           : 0.83746
+ROC-AUC Difference              : -0.02410
+
+Cross-validation scoring: ROC-AUC
+Validation Method: 5-fold StratifiedGroupKFold on training groups
+Test Match Groups: 126 (held out from model fitting and CV)
 
 --- FINAL TEST METRICS ---
-Accuracy               : 0.97548
-ROC-AUC                : 0.99749
-Precision              : 0.97067
-Recall                 : 0.98301
-F1-Score               : 0.97680
+Accuracy               : 0.75100
+ROC-AUC                : 0.83746
+Precision              : 0.75727
+Recall                 : 0.77486
+F1-Score               : 0.76596
 
 --- CONFUSION MATRIX ---
-True Negatives (TN)    : 6537
-False Positives (FP)   : 222
-False Negatives (FN)   : 127
-True Positives (TP)    : 7347
+True Negatives (TN)    : 4895
+False Positives (FP)   : 1861
+False Negatives (FN)   : 1687
+True Positives (TP)    : 5806
 
 --- DETAILED CLASSIFICATION REPORT ---
               precision    recall  f1-score   support
 
-    Loss (0)    0.98094   0.96715   0.97400      6759
-     Win (1)    0.97067   0.98301   0.97680      7474
+    Loss (0)    0.74369   0.72454   0.73399      6756
+     Win (1)    0.75727   0.77486   0.76596      7493
 
-    accuracy                        0.97548     14233
-   macro avg    0.97581   0.97508   0.97540     14233
-weighted avg    0.97555   0.97548   0.97547     14233
+    accuracy                        0.75100     14249
+   macro avg    0.75048   0.74970   0.74998     14249
+weighted avg    0.75083   0.75100   0.75080     14249
 
 --- VALIDATION & METHODOLOGICAL LIMITATION NOTE ---
 1. Data Leakage Prevention:
@@ -40,11 +45,11 @@ weighted avg    0.97555   0.97548   0.97547     14233
    on training folds during CV and only on training data during final fit.
    The test partition remained strictly untouched until final evaluation.
 
-2. Dataset Limitation (Row-level vs Match-level split):
-   The dataset contains ball-by-ball chase states without an explicit
-   match_id identifier. As a result, row-level random stratification may
-   place deliveries from the same match in both train and test partitions.
-   This is an inherent limitation of the raw dataset structure and is
-   documented for academic integrity; match-independent generalization
-   cannot be claimed without a ground-truth match grouping identifier.
+2. Match-wise data partitioning:
+   The dataset has no official match_id. Groups are reconstructed from
+   contiguous source-order sequences with constant teams, target, and
+   outcome, and validated against innings-start and state-reset checks.
+   Whole reconstructed groups are kept in a single train, validation,
+   or test partition. This is a source-order reconstruction, not an
+   official match identifier, and should be treated as such.
 ======================================================================

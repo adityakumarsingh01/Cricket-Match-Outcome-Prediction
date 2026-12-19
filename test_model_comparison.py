@@ -12,10 +12,16 @@ if __name__ == "__main__":
 
         print("\n===== DATA EXTRACTION (RAW FEATURES FOR LEAK-FREE PIPELINE) =====")
         transformation = DataTransformation()
-        X_train, X_test, y_train, y_test = transformation.get_clean_data(
-            train_path,
-            test_path
-        )
+        (
+            X_train,
+            X_test,
+            y_train,
+            y_test,
+            groups_train,
+            groups_test
+        ) = transformation.get_clean_data_with_groups(train_path, test_path)
+        if not set(groups_train).isdisjoint(set(groups_test)):
+            raise ValueError("Reconstructed train/test match groups overlap.")
         preprocessor = transformation.get_data_transformer_object()
 
         print("\n===== MODEL COMPARISON =====")
@@ -23,6 +29,7 @@ if __name__ == "__main__":
         results = comparison.compare_models(
             X_train=X_train,
             y_train=y_train,
+            groups=groups_train,
             preprocessor=preprocessor
         )
 

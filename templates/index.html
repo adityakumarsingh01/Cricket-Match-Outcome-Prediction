@@ -1,18 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" {% if prediction %}class="modal-open"{% endif %}>
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>IPL Win Predictor | AI-Powered Cricket Analytics</title>
     <meta name="description"
-        content="Predict IPL second-innings match outcomes in real-time using machine learning. Powered by a tuned XGBoost pipeline.">
+        content="Analyze IPL second-innings chase scenarios using a trained machine-learning pipeline.">
 
     <script>
         (function () {
             const storageKey = 'ipl-win-predictor-theme';
             const validThemes = ['light', 'dark', 'system'];
-            let mode = 'system';
+            let mode = 'dark';
 
             try {
                 const savedMode = localStorage.getItem(storageKey);
@@ -85,22 +85,22 @@
             <!-- Status Indicator & Mobile Toggle -->
             <div class="nav-actions">
                 <button class="appearance-toggle" id="appearanceToggle" type="button"
-                    aria-label="Switch theme. Current theme: System." title="Theme: System">
+                    aria-label="Switch theme. Current theme: Dark." title="Theme: Dark">
                     <svg data-theme-icon="light" viewBox="0 0 24 24" aria-hidden="true" hidden>
                         <circle cx="12" cy="12" r="4" />
                         <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
                     </svg>
-                    <svg data-theme-icon="dark" viewBox="0 0 24 24" aria-hidden="true" hidden>
+                    <svg data-theme-icon="dark" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M20.2 15.4A8.5 8.5 0 0 1 8.6 3.8 8.5 8.5 0 1 0 20.2 15.4Z" />
                     </svg>
-                    <svg data-theme-icon="system" viewBox="0 0 24 24" aria-hidden="true">
+                    <svg data-theme-icon="system" viewBox="0 0 24 24" aria-hidden="true" hidden>
                         <rect x="3" y="4" width="18" height="13" rx="2" />
                         <path d="M8 21h8m-4-4v4" />
                     </svg>
                 </button>
-                <div class="model-status-pill" title="XGBoost Pipeline Loaded & Serving Inferences">
+                <div class="model-status-pill" title="{{ evaluation_metrics.selected_model if evaluation_metrics else 'Evaluation artifacts not verified' }} serving inferences">
                     <span class="status-pulse"></span>
-                    <span class="status-label">XGBoost Model Active</span>
+                    <span class="status-label">{{ evaluation_metrics.selected_model if evaluation_metrics else 'Evaluation Pending' }}</span>
                 </div>
 
                 <button class="mobile-toggle" id="mobileNavToggle" aria-label="Toggle Navigation Menu"
@@ -131,7 +131,7 @@
                 <div class="hero-content">
                     <div class="hero-badge">
                         <span class="badge-dot"></span>
-                        <span>LIVE INFERENCE ENGINE • IPL 2ND INNINGS RUN CHASE</span>
+                        <span>MATCH-STATE INFERENCE ENGINE • IPL 2ND INNINGS RUN CHASE</span>
                     </div>
 
                     <h1 class="hero-headline">
@@ -140,33 +140,37 @@
                     </h1>
 
                     <p class="hero-subtitle">
-                        An AI-powered IPL second-innings analytics engine that estimates match outcomes using real-time
-                        chase-state parameters.
+                        An AI-powered IPL second-innings analytics engine that estimates match outcomes using
+                        user-provided chase-state parameters.
                     </p>
 
                     <!-- Key Benchmark Metrics -->
                     <div class="hero-metrics-grid">
                         <div class="metric-card tilt-card">
-                            <span class="metric-value font-mono">XGBoost</span>
+                            <span class="metric-value font-mono">{{ evaluation_metrics.selected_model if evaluation_metrics else 'Not verified' }}</span>
                             <span class="metric-label">Selected Classifier</span>
-                            <span class="metric-sub">Tuned via GridSearchCV</span>
+                            <span class="metric-sub">Active prediction pipeline</span>
                         </div>
                         <div class="metric-card tilt-card">
-                            <span class="metric-value font-mono highlight-cyan">99.75%</span>
+                            <span class="metric-value font-mono highlight-violet">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.best_cv_roc_auc * 100) }}{% else %}—{% endif %}</span>
+                            <span class="metric-label">Tuned 5-Fold CV ROC-AUC</span>
+                            <span class="metric-sub">{{ evaluation_metrics.cross_validation_method if evaluation_metrics else 'Grouped validation score' }} · ROC-AUC</span>
+                        </div>
+                        <div class="metric-card tilt-card">
+                            <span class="metric-value font-mono highlight-cyan">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.roc_auc * 100) }}{% else %}—{% endif %}</span>
                             <span class="metric-label">Test ROC-AUC</span>
-                            <span class="metric-sub">Held-out Evaluation</span>
+                            <span class="metric-sub">Grouped holdout</span>
                         </div>
                         <div class="metric-card tilt-card">
-                            <span class="metric-value font-mono highlight-green">97.55%</span>
+                            <span class="metric-value font-mono highlight-green">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.accuracy * 100) }}{% else %}—{% endif %}</span>
                             <span class="metric-label">Test Accuracy</span>
-                            <span class="metric-sub">14,233 Test Deliveries</span>
+                            <span class="metric-sub">{{ "{:,}".format(evaluation_metrics.test_samples) if evaluation_metrics else 'Test evaluation size not verified' }}{% if evaluation_metrics %} test deliveries{% endif %}</span>
                         </div>
                     </div>
 
                     <div class="hero-note">
                         <span class="info-icon">ℹ️</span>
-                        <span>Evaluation metrics derived from 14,233 held-out test deliveries; not a guarantee of live
-                            future match results.</span>
+                        <span>{% if evaluation_metrics %}Held-out metrics use {{ evaluation_metrics.test_match_groups }} reconstructed groups and {{ "{:,}".format(evaluation_metrics.test_samples) }} deliveries. These are estimates, not live-data guarantees.{% elif evaluation_error %}{{ evaluation_error }}{% else %}Evaluation metadata has not been loaded.{% endif %}</span>
                     </div>
 
                     <div class="hero-cta-group">
@@ -225,8 +229,8 @@
                 <span class="section-tag">PREDICTION DASHBOARD</span>
                 <h2 class="section-heading">Match Chase State Simulator</h2>
                 <p class="section-description">
-                    Configure second-innings chase parameters below to generate live model predictions and calibrated
-                    win/loss probabilities.
+                    Configure second-innings chase parameters below to generate on-demand model predictions and
+                    calibrated win/loss probabilities.
                 </p>
             </div>
 
@@ -392,7 +396,7 @@
                                     <span class="req-star">*</span>
                                 </label>
                                 <input type="number" name="req_run_rate" id="req_run_rate"
-                                    class="text-input font-mono highlight-cyan" min="0" max="150" step="0.01"
+                                    class="text-input font-mono highlight-cyan" min="0" max="1914" step="0.01"
                                     placeholder="e.g. 9.50" value="{{ form_data.get('req_run_rate', '') }}" required>
                                 <span class="field-hint">Runs needed per over remaining</span>
                             </div>
@@ -427,92 +431,59 @@
                 <h2 class="section-heading">Model Performance & Benchmarking</h2>
                 <p class="section-description">
                     Empirical validation results comparing linear baselines, bagging ensembles, and gradient-boosted
-                    trees on 56,928 training samples and 14,233 test samples.
+                    candidates on {% if evaluation_metrics %}{{ evaluation_metrics.train_match_groups }} training groups and {{ evaluation_metrics.test_match_groups }} held-out groups{% else %}the grouped training data{% endif %}.
                 </p>
             </div>
+
+            {% if evaluation_error %}
+            <div class="evaluation-status-note" role="status">{{ evaluation_error }}</div>
+            {% endif %}
 
             <!-- Model Benchmark Comparison Table / Progress Bars -->
             <div class="insights-card">
                 <div class="card-inner-header">
                     <div>
-                        <h3 class="card-title">5-Fold Stratified Cross-Validation Benchmark</h3>
-                        <p class="card-subtitle">Encapsulated leak-free ColumnTransformer pipeline (Mean ROC-AUC across
-                            5 folds)</p>
+                        <h3 class="card-title">5-Fold StratifiedGroupKFold Model Comparison</h3>
+                        <p class="card-subtitle">Scores are mean fold ROC-AUC. Preprocessing is fitted within each fold, and each reconstructed group remains in one partition.</p>
                     </div>
                     <span class="benchmark-pill">Scoring: ROC-AUC</span>
                 </div>
 
                 <div class="benchmark-rows">
-                    <!-- XGBoost (Rank 1) -->
-                    <div class="benchmark-row highlight-row">
+                    {% for row in model_comparison %}
+                    <div class="benchmark-row{% if row['Model'] == evaluation_metrics.selected_model %} highlight-row{% endif %}">
                         <div class="model-info">
-                            <div class="model-rank">#1</div>
+                            <div class="model-rank">#{{ loop.index }}</div>
                             <div>
-                                <span class="model-name">XGBoost Classifier</span>
+                                <span class="model-name">{{ row['Model'] }}</span>
+                                {% if row['Model'] == evaluation_metrics.selected_model %}
                                 <span class="model-status-tag">SELECTED MODEL</span>
+                                {% else %}
+                                <span class="model-spec">5-fold grouped cross-validation</span>
+                                {% endif %}
                             </div>
                         </div>
                         <div class="bar-container">
                             <div class="progress-track">
-                                <div class="progress-bar bar-xgb" style="width: 99.95%;"></div>
+                                <div class="progress-bar{% if row['Model'] == 'XGBoost' %} bar-xgb{% elif row['Model'] == 'Random Forest' %} bar-rf{% else %} bar-lr{% endif %}" style="width: {{ ((row['Mean ROC-AUC']|float) * 100)|round(2) }}%;"></div>
                             </div>
                         </div>
                         <div class="score-display">
-                            <span class="score-val font-mono">0.99948</span>
-                            <span class="score-std font-mono">±0.00023</span>
+                            <span class="score-val font-mono">{{ '%.5f'|format(row['Mean ROC-AUC']|float) }}</span>
+                            <span class="score-std font-mono">±{{ '%.5f'|format(row['Standard Deviation']|float) }}</span>
                         </div>
                     </div>
-
-                    <!-- Random Forest (Rank 2) -->
-                    <div class="benchmark-row">
-                        <div class="model-info">
-                            <div class="model-rank">#2</div>
-                            <div>
-                                <span class="model-name">Random Forest Classifier</span>
-                                <span class="model-spec">200 Estimators • Max Depth 15</span>
-                            </div>
-                        </div>
-                        <div class="bar-container">
-                            <div class="progress-track">
-                                <div class="progress-bar bar-rf" style="width: 99.73%;"></div>
-                            </div>
-                        </div>
-                        <div class="score-display">
-                            <span class="score-val font-mono">0.99730</span>
-                            <span class="score-std font-mono">±0.00032</span>
-                        </div>
-                    </div>
-
-                    <!-- Logistic Regression (Rank 3) -->
-                    <div class="benchmark-row">
-                        <div class="model-info">
-                            <div class="model-rank">#3</div>
-                            <div>
-                                <span class="model-name">Logistic Regression</span>
-                                <span class="model-spec">Linear Baseline • L2 Penalty</span>
-                            </div>
-                        </div>
-                        <div class="bar-container">
-                            <div class="progress-track">
-                                <div class="progress-bar bar-lr" style="width: 89.23%;"></div>
-                            </div>
-                        </div>
-                        <div class="score-display">
-                            <span class="score-val font-mono">0.89231</span>
-                            <span class="score-std font-mono">±0.00467</span>
-                        </div>
-                    </div>
+                    {% else %}
+                    <p class="section-description">Cross-validation results are not available yet.</p>
+                    {% endfor %}
                 </div>
 
                 <div class="insights-explanation">
-                    <h4 class="explanation-title">Why XGBoost Outperformed Alternate Classifiers</h4>
+                    <h4 class="explanation-title">Selected Model: {{ evaluation_metrics.selected_model if evaluation_metrics else 'Not verified' }}</h4>
                     <p class="explanation-text">
-                        Run chase dynamics in T20 cricket feature severe non-linear interactions. A climbing required
-                        run rate becomes exponentially harder to chase as wickets fall, creating steep decision
-                        boundaries that linear models fail to capture. XGBoost’s gradient-boosted decision trees
-                        dynamically segment continuous match states (`req_run_rate`, `wickets`, `balls_left`) with
-                        sub-sampling regularizations (`subsample=0.8`, `colsample_bytree=0.8`), yielding highest
-                        discriminative stability.
+                    Candidate models were compared using grouped cross-validation and the highest mean ROC-AUC candidate was tuned.
+                    The tuned model's best CV score above and the held-out results below are separate evaluations from the same
+                    saved pipeline; the CV score is not a test score.
                     </p>
                 </div>
             </div>
@@ -520,35 +491,25 @@
             <!-- Held-out Test Set Performance Grid -->
             <div class="metrics-summary-grid">
                 <div class="metric-summary-box">
-                    <span class="box-kicker">Test Accuracy</span>
-                    <span class="box-number font-mono highlight-green">97.55%</span>
-                    <span class="box-desc">13,884 / 14,233 correct</span>
-                </div>
-                <div class="metric-summary-box">
-                    <span class="box-kicker">Test ROC-AUC</span>
-                    <span class="box-number font-mono highlight-cyan">99.75%</span>
-                    <span class="box-desc">Discriminative capacity</span>
-                </div>
-                <div class="metric-summary-box">
                     <span class="box-kicker">Precision</span>
-                    <span class="box-number font-mono">97.07%</span>
+                    <span class="box-number font-mono">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.precision * 100) }}{% else %}—{% endif %}</span>
                     <span class="box-desc">Low false positive rate</span>
                 </div>
                 <div class="metric-summary-box">
                     <span class="box-kicker">Recall</span>
-                    <span class="box-number font-mono">98.30%</span>
+                    <span class="box-number font-mono">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.recall * 100) }}{% else %}—{% endif %}</span>
                     <span class="box-desc">True positive win sensitivity</span>
                 </div>
                 <div class="metric-summary-box">
                     <span class="box-kicker">F1-Score</span>
-                    <span class="box-number font-mono">97.68%</span>
+                    <span class="box-number font-mono">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.f1_score * 100) }}{% else %}—{% endif %}</span>
                     <span class="box-desc">Harmonic balance</span>
                 </div>
             </div>
 
             <!-- Confusion Matrix Card -->
             <div class="confusion-card">
-                <h3 class="confusion-title">Held-out Test Confusion Matrix (N = 14,233)</h3>
+                <h3 class="confusion-title">Held-out Test Confusion Matrix (N = {{ "{:,}".format(evaluation_metrics.test_samples) if evaluation_metrics else 'not verified' }})</h3>
                 <div class="cm-table-wrapper">
                     <table class="cm-table">
                         <thead>
@@ -563,26 +524,26 @@
                             <tr>
                                 <th class="cm-row-header">Actual Loss (0)</th>
                                 <td class="cm-cell cm-true">
-                                    <span class="cm-val font-mono">6,537</span>
+                                    <span class="cm-val font-mono">{{ "{:,}".format(evaluation_metrics.confusion_matrix.tn) if evaluation_metrics else '—' }}</span>
                                     <span class="cm-tag">True Negative</span>
                                 </td>
                                 <td class="cm-cell cm-false">
-                                    <span class="cm-val font-mono">222</span>
+                                    <span class="cm-val font-mono">{{ "{:,}".format(evaluation_metrics.confusion_matrix.fp) if evaluation_metrics else '—' }}</span>
                                     <span class="cm-tag">False Positive</span>
                                 </td>
-                                <td class="cm-total font-mono">6,759</td>
+                                <td class="cm-total font-mono">{{ "{:,}".format(evaluation_metrics.confusion_matrix.tn + evaluation_metrics.confusion_matrix.fp) if evaluation_metrics else '—' }}</td>
                             </tr>
                             <tr>
                                 <th class="cm-row-header">Actual Win (1)</th>
                                 <td class="cm-cell cm-false">
-                                    <span class="cm-val font-mono">127</span>
+                                    <span class="cm-val font-mono">{{ "{:,}".format(evaluation_metrics.confusion_matrix.fn) if evaluation_metrics else '—' }}</span>
                                     <span class="cm-tag">False Negative</span>
                                 </td>
                                 <td class="cm-cell cm-true">
-                                    <span class="cm-val font-mono">7,347</span>
+                                    <span class="cm-val font-mono">{{ "{:,}".format(evaluation_metrics.confusion_matrix.tp) if evaluation_metrics else '—' }}</span>
                                     <span class="cm-tag">True Positive</span>
                                 </td>
-                                <td class="cm-total font-mono">7,474</td>
+                                <td class="cm-total font-mono">{{ "{:,}".format(evaluation_metrics.confusion_matrix.fn + evaluation_metrics.confusion_matrix.tp) if evaluation_metrics else '—' }}</td>
                             </tr>
                         </tbody>
                     </table>
@@ -591,11 +552,10 @@
                 <div class="validation-caveat-box">
                     <span class="caveat-icon">⚠️</span>
                     <div class="caveat-text">
-                        <strong>Academic Methodological Limitation:</strong> The underlying dataset lacks an explicit
-                        `match_id` column. Standard row-level stratified cross-validation may partition deliveries from
-                        the same match across both train and validation/test folds. While internal pipeline
-                        transformations prevent feature-level leakage, match-independent generalization cannot be
-                        claimed without ground-truth match identifiers.
+                        <strong>Methodological Limitation:</strong> The source dataset has no official `match_id`.
+                        We reconstruct innings groups from contiguous source-order rows and keep each group within one
+                        train, validation, or test partition. This reduces same-group leakage, but does not replace
+                        validation against official match identifiers.
                     </div>
                 </div>
             </div>
@@ -609,7 +569,7 @@
                 <span class="section-tag">ENGINEERING LIFECYCLE</span>
                 <h2 class="section-heading">End-to-End Pipeline Architecture</h2>
                 <p class="section-description">
-                    From raw ball-by-ball delivery ingestion to real-time probability inference.
+                    From raw ball-by-ball delivery ingestion to on-demand probability inference from match-state inputs.
                 </p>
             </div>
 
@@ -635,8 +595,7 @@
                     <div class="step-num">03</div>
                     <div class="step-content">
                         <h4 class="step-title">Stratified Ingestion</h4>
-                        <p class="step-detail">80/20 train/test stratified partitioning preserving win/loss class
-                            balance.</p>
+                        <p class="step-detail">An 80/20 holdout split keeps each reconstructed innings group entirely within one partition.</p>
                     </div>
                 </div>
 
@@ -652,9 +611,8 @@
                 <div class="pipe-step">
                     <div class="step-num">05</div>
                     <div class="step-content">
-                        <h4 class="step-title">XGBoost Optimization</h4>
-                        <p class="step-detail">5-fold Stratified CV & GridSearchCV tuning across 40 fits
-                            (`scoring='roc_auc'`).</p>
+                        <h4 class="step-title">Grouped Model Selection & Tuning</h4>
+                        <p class="step-detail">StratifiedGroupKFold compares candidates, then tunes the selected pipeline without splitting reconstructed innings groups.</p>
                     </div>
                 </div>
 
@@ -662,16 +620,15 @@
                     <div class="step-num">06</div>
                     <div class="step-content">
                         <h4 class="step-title">Pipeline Serialization</h4>
-                        <p class="step-detail">Complete pipeline serialized into `artifacts/model.pkl` using Joblib.</p>
+                        <p class="step-detail">The complete fitted preprocessing and classifier pipeline is serialized to `artifacts/model.pkl`.</p>
                     </div>
                 </div>
 
                 <div class="pipe-step">
                     <div class="step-num">07</div>
                     <div class="step-content">
-                        <h4 class="step-title">Real-Time Flask Serving</h4>
-                        <p class="step-detail">Dynamic input validation, inference scoring, and calibrated win/loss
-                            probabilities.</p>
+                        <h4 class="step-title">On-Demand Flask Inference</h4>
+                        <p class="step-detail">Dynamic input validation and model-derived win/loss probability estimates.</p>
                     </div>
                 </div>
             </div>
@@ -685,8 +642,7 @@
                 <div class="about-header">
                     <span class="section-tag">PROJECT SPECIFICATION</span>
                     <h2 class="about-headline">Cricket Match Outcome Prediction</h2>
-                    <p class="about-sub">CSD 403 – Predictive Analytics Project | Final Year B.Tech CSE (Data Science &
-                        Data Engineering)</p>
+                    <p class="about-sub">Predictive Analytics Project | B.Tech (Hons.) (CSE - Data Science and Data Engineering)</p>
                 </div>
 
                 <div class="about-grid">
@@ -705,7 +661,7 @@
                             <span class="pill">Python 3.13</span>
                             <span class="pill">Flask</span>
                             <span class="pill">Scikit-Learn</span>
-                            <span class="pill">XGBoost</span>
+                            <span class="pill">XGBoost candidate</span>
                             <span class="pill">Pandas</span>
                             <span class="pill">NumPy</span>
                             <span class="pill">Joblib</span>
@@ -739,16 +695,17 @@
          FLOATING PREDICTION ANALYSIS DASHBOARD (MODAL OVERLAY)
          ================================================================= -->
     <div class="analysis-modal-backdrop {% if prediction %}active{% endif %}" id="analysisModalBackdrop" role="dialog"
-        aria-modal="true" aria-labelledby="modalTitle">
+        aria-modal="true" aria-labelledby="modalTitle" aria-hidden="{{ 'false' if prediction else 'true' }}"
+        {% if not prediction %}inert{% endif %}>
         <div class="analysis-modal-dialog" id="analysisModalDialog">
             <!-- Modal Header Bar -->
             <div class="modal-header-bar">
                 <div class="modal-header-left">
                     <div class="modal-badge">
                         <span class="pulse-ring"></span>
-                        <span class="tag-title">Live Scenario Projection</span>
+                        <span class="tag-title">MATCH SCENARIO ANALYSIS</span>
                         <span class="badge-separator">•</span>
-                        <span class="badge-sub">XGBOOST PREDICTION GENERATED</span>
+                        <span class="badge-sub">MODEL PREDICTION GENERATED</span>
                     </div>
                     <h2 class="modal-title" id="modalTitle">MATCH ANALYSIS COMPLETE</h2>
                     <p class="modal-subtitle" id="modalSubtitle">
@@ -787,16 +744,16 @@
                                 class="gauge-ring-fill {{ 'win-ring' if (not prediction or prediction.predicted_class == 1) else 'loss-ring' }}"
                                 id="modalGaugeRing" cx="100" cy="100" r="82"
                                 stroke-dasharray="515.22"
-                                stroke-dashoffset="{{ '%.2f'|format(515.22 - (515.22 * (prediction.win_probability if prediction else 88.66) / 100)) }}"
-                                data-probability="{{ prediction.win_probability if prediction else '88.66' }}"
-                                data-predicted-class="{{ prediction.predicted_class if prediction else '1' }}">
+                                stroke-dashoffset="{{ '%.2f'|format(515.22 - (515.22 * prediction.win_probability / 100)) if prediction else '515.22' }}"
+                                data-probability="{{ prediction.win_probability if prediction else '' }}"
+                                data-predicted-class="{{ prediction.predicted_class if prediction else '' }}">
                             </circle>
                         </svg>
                         <div class="gauge-center-content">
                             <span class="gauge-type-label">WIN PROBABILITY</span>
                             <span class="gauge-value-number font-mono" id="modalGaugeVal">{{
-                                "%.2f"|format(prediction.win_probability) if prediction else '88.66' }}</span>
-                            <span class="gauge-percent-sign">%</span>
+                                "%.2f"|format(prediction.win_probability) if prediction else '—' }}</span>
+                            {% if prediction %}<span class="gauge-percent-sign">%</span>{% endif %}
                         </div>
                     </div>
 
@@ -807,20 +764,20 @@
                                 <span class="badge-team-name" id="modalSplitBattingTeam">{{ prediction.batting_team if
                                     prediction else 'Royal Challengers Bangalore' }}</span>
                                 <span class="badge-prob-val text-win font-mono" id="modalSplitWinProb">{{
-                                    "%.2f"|format(prediction.win_probability) if prediction else '88.66' }}%</span>
+                                    ("%.2f"|format(prediction.win_probability) ~ '%') if prediction else '—' }}</span>
                             </div>
                             <div class="team-prob-badge text-right">
                                 <span class="badge-team-name" id="modalSplitBowlingTeam">{{ prediction.bowling_team if
                                     prediction else 'Chennai Super Kings' }}</span>
                                 <span class="badge-prob-val text-loss font-mono" id="modalSplitLossProb">{{
-                                    "%.2f"|format(prediction.loss_probability) if prediction else '11.34' }}%</span>
+                                    ("%.2f"|format(prediction.loss_probability) ~ '%') if prediction else '—' }}</span>
                             </div>
                         </div>
                         <div class="meter-track">
                             <div class="meter-fill win-segment" id="modalSplitWinBar"
-                                data-initial-width="{{ prediction.win_probability if prediction else '88.66' }}"></div>
+                                data-initial-width="{{ prediction.win_probability if prediction else 0 }}"></div>
                             <div class="meter-fill loss-segment" id="modalSplitLossBar"
-                                data-initial-width="{{ prediction.loss_probability if prediction else '11.34' }}"></div>
+                                data-initial-width="{{ prediction.loss_probability if prediction else 0 }}"></div>
                         </div>
                     </div>
                 </div>
@@ -830,27 +787,24 @@
                     <div class="outcome-kicker-row">
                         <span class="winner-kicker">PROJECTED MATCH OUTCOME</span>
                         <span
-                            class="outcome-badge-pill {{ 'badge-win' if (not prediction or prediction.predicted_class == 1) else 'badge-loss' }}"
+                            class="outcome-badge-pill {{ 'badge-win' if prediction and prediction.predicted_class == 1 else 'badge-loss' if prediction else '' }}"
                             id="modalOutcomeBadge">
-                            {{ 'BATTING TEAM FAVOURED' if (not prediction or prediction.predicted_class == 1) else
-                            'BOWLING TEAM FAVOURED' }}
+                            {{ ('BATTING TEAM FAVOURED' if prediction.predicted_class == 1 else 'BOWLING TEAM FAVOURED') if prediction else 'PREDICTION REQUIRED' }}
                         </span>
                     </div>
 
-                    <h3 class="winner-display-name {{ 'text-win' if (not prediction or prediction.predicted_class == 1) else 'text-loss' }}"
+                    <h3 class="winner-display-name {{ 'text-win' if prediction and prediction.predicted_class == 1 else 'text-loss' if prediction else '' }}"
                         id="modalWinnerName">
-                        {{ prediction.predicted_winner if prediction else 'Royal Challengers Bangalore' }}
+                        {{ prediction.predicted_winner if prediction else '—' }}
                     </h3>
 
                     <p class="winner-narrative" id="modalNarrative">
-                        <strong><span id="modalNarrativeBatting">{{ prediction.batting_team if prediction else 'Royal
-                                Challengers Bangalore' }}</span></strong> has an estimated
+                        <strong><span id="modalNarrativeBatting">{{ prediction.batting_team if prediction else 'Batting Team' }}</span></strong> has an estimated
                         <span class="highlight-cyan font-mono" id="modalNarrativeWinProb">{{
-                            "%.2f"|format(prediction.win_probability) if prediction else '88.66' }}%</span> probability of chasing
+                            ("%.2f"|format(prediction.win_probability) ~ '%') if prediction else '—' }}</span> probability of chasing
                         down <span class="highlight-white font-mono" id="modalNarrativeTarget">{{
-                            prediction.match_summary.target_runs if prediction else '185' }}</span> runs against
-                        <strong><span id="modalNarrativeBowling">{{ prediction.bowling_team if prediction else 'Chennai
-                                Super Kings' }}</span></strong>.
+                            prediction.match_summary.target_runs if prediction else '—' }}</span> runs against
+                        <strong><span id="modalNarrativeBowling">{{ prediction.bowling_team if prediction else 'Bowling Team' }}</span></strong>.
                     </p>
 
                     <!-- Key High-Level Equity Cards -->
@@ -858,12 +812,12 @@
                         <div class="equity-card">
                             <span class="equity-label">Batting Win Equity</span>
                             <span class="equity-val text-win font-mono" id="modalEquityWin">{{
-                                "%.2f"|format(prediction.win_probability) if prediction else '88.66' }}%</span>
+                                ("%.2f"|format(prediction.win_probability) ~ '%') if prediction else '—' }}</span>
                         </div>
                         <div class="equity-card">
                             <span class="equity-label">Bowling Win Equity</span>
                             <span class="equity-val text-loss font-mono" id="modalEquityLoss">{{
-                                "%.2f"|format(prediction.loss_probability) if prediction else '11.34' }}%</span>
+                                ("%.2f"|format(prediction.loss_probability) ~ '%') if prediction else '—' }}</span>
                         </div>
                         <div class="equity-card">
                             <span class="equity-label">Chase Pressure Index</span>
@@ -905,12 +859,12 @@
                                     stroke-dasharray="376.99" stroke-dashoffset="0"></circle>
                                 <circle class="donut-win" id="donutWinSegment" cx="80" cy="80" r="60"
                                     stroke-dasharray="376.99"
-                                    stroke-dashoffset="{{ 376.99 - (376.99 * (prediction.win_probability if prediction else 88.66) / 100) }}">
+                                    stroke-dashoffset="{{ 376.99 - (376.99 * prediction.win_probability / 100) if prediction else 376.99 }}">
                                 </circle>
                             </svg>
                             <div class="donut-center-text">
                                 <span class="donut-center-prob font-mono" id="donutCenterVal">{{
-                                    "%.2f"|format(prediction.win_probability) if prediction else '88.66' }}%</span>
+                                    ("%.2f"|format(prediction.win_probability) ~ '%') if prediction else '—' }}</span>
                                 <span class="donut-center-sub">Win Share</span>
                             </div>
                         </div>
@@ -920,14 +874,14 @@
                                 <span class="legend-team" id="legendBattingTeam">{{ prediction.batting_team if
                                     prediction else 'Batting' }}</span>
                                 <span class="legend-val font-mono" id="legendWinVal">{{
-                                    "%.2f"|format(prediction.win_probability) if prediction else '88.66' }}%</span>
+                                    ("%.2f"|format(prediction.win_probability) ~ '%') if prediction else '—' }}</span>
                             </div>
                             <div class="legend-item">
                                 <span class="legend-color loss-dot"></span>
                                 <span class="legend-team" id="legendBowlingTeam">{{ prediction.bowling_team if
                                     prediction else 'Bowling' }}</span>
                                 <span class="legend-val font-mono" id="legendLossVal">{{
-                                    "%.2f"|format(prediction.loss_probability) if prediction else '11.34' }}%</span>
+                                    ("%.2f"|format(prediction.loss_probability) ~ '%') if prediction else '—' }}</span>
                             </div>
                         </div>
                     </div>
@@ -937,7 +891,7 @@
                         <div class="card-top-label">
                             <span>Run Rate Comparative Analysis</span>
                             <span class="pill-mini font-mono" id="rateDeltaChip">
-                                &Delta; {{ prediction.match_summary.rate_delta if prediction else '-0.31' }} rpo
+                                &Delta; {{ prediction.match_summary.rate_delta if prediction else '—' }} rpo
                             </span>
                         </div>
                         <div class="rate-comparison-body">
@@ -946,11 +900,11 @@
                                 <div class="rate-bar-header">
                                     <span class="rate-name">Current Run Rate (CRR)</span>
                                     <span class="rate-num font-mono highlight-cyan" id="crrValText">{{
-                                        prediction.match_summary.cur_run_rate if prediction else '9.19' }}</span>
+                                        "%.2f"|format(prediction.match_summary.cur_run_rate) if prediction else '—' }}</span>
                                 </div>
                                 <div class="rate-track">
                                     <div class="rate-fill crr-fill" id="crrBarFill"
-                                        data-initial-width="{{ (prediction.match_summary.cur_run_rate * 5) if prediction else 45.95 }}">
+                                        data-initial-width="{{ (prediction.match_summary.cur_run_rate * 5) if prediction else 0 }}">
                                     </div>
                                 </div>
                             </div>
@@ -960,11 +914,11 @@
                                 <div class="rate-bar-header">
                                     <span class="rate-name">Required Run Rate (RRR)</span>
                                     <span class="rate-num font-mono highlight-amber" id="rrrValText">{{
-                                        prediction.match_summary.req_run_rate if prediction else '9.50' }}</span>
+                                        "%.2f"|format(prediction.match_summary.req_run_rate) if prediction else '—' }}</span>
                                 </div>
                                 <div class="rate-track">
                                     <div class="rate-fill rrr-fill" id="rrrBarFill"
-                                        data-initial-width="{{ (prediction.match_summary.req_run_rate * 5) if prediction else 47.50 }}">
+                                        data-initial-width="{{ (prediction.match_summary.req_run_rate * 5) if prediction else 0 }}">
                                     </div>
                                 </div>
                             </div>
@@ -1002,12 +956,12 @@
                                 <div class="p-metric">
                                     <span class="p-label">Required / Ball</span>
                                     <span class="p-val font-mono highlight-white" id="modalRunsPerBall">{{
-                                        prediction.match_summary.runs_per_ball if prediction else '1.58' }}</span>
+                                        "%.2f"|format(prediction.match_summary.runs_per_ball) if prediction else '—' }}</span>
                                 </div>
                                 <div class="p-metric">
                                     <span class="p-label">Overs Remaining</span>
                                     <span class="p-val font-mono highlight-cyan" id="modalOversRemaining">{{
-                                        prediction.match_summary.overs_left if prediction else '4.0' }}</span>
+                                        prediction.match_summary.overs_left if prediction else '—' }}</span>
                                 </div>
                             </div>
                         </div>
@@ -1028,15 +982,15 @@
                         <div class="resource-header">
                             <span class="resource-title">Wickets in Hand</span>
                             <span class="resource-stat font-mono" id="resourceWicketsText">{{
-                                prediction.match_summary.wickets if prediction else '6' }} / 10</span>
+                                prediction.match_summary.wickets if prediction else '—' }} / 10</span>
                         </div>
                         <div class="resource-track">
                             <div class="resource-fill wickets-fill" id="resourceWicketsFill"
-                                data-initial-width="{{ (prediction.match_summary.wickets * 10) if prediction else 60 }}">
+                                data-initial-width="{{ (prediction.match_summary.wickets * 10) if prediction else 0 }}">
                             </div>
                         </div>
-                        <span class="resource-sub" id="resourceWicketsSub">{{ (10 - (prediction.match_summary.wickets if
-                            prediction else 6)) }} wickets lost so far</span>
+                        <span class="resource-sub" id="resourceWicketsSub">{{ prediction.match_summary.wickets_lost if
+                            prediction else '—' }} wickets lost so far</span>
                     </div>
 
                     <!-- Resource 2: Deliveries Remaining -->
@@ -1044,15 +998,16 @@
                         <div class="resource-header">
                             <span class="resource-title">Deliveries Left</span>
                             <span class="resource-stat font-mono" id="resourceBallsText">{{
-                                prediction.match_summary.balls_left if prediction else '24' }} / 120 balls</span>
+                                prediction.match_summary.balls_left if prediction else '—' }} / 120 balls</span>
                         </div>
                         <div class="resource-track">
                             <div class="resource-fill balls-fill" id="resourceBallsFill"
-                                data-initial-width="{{ ((prediction.match_summary.balls_left / 120) * 100) if prediction else 20 }}">
+                                data-initial-width="{{ ((prediction.match_summary.balls_left / 120) * 100) if prediction else 0 }}">
                             </div>
                         </div>
-                        <span class="resource-sub" id="resourceBallsSub">{{ prediction.match_summary.overs_left if
-                            prediction else '4.0' }} overs left in innings</span>
+                        <span class="resource-sub" id="resourceBallsSub">{{
+                            prediction.match_summary.overs_completed if prediction else '—' }} overs completed ·
+                            {{ prediction.match_summary.overs_left if prediction else '—' }} overs left in innings</span>
                     </div>
 
                     <!-- Resource 3: Chase Completion -->
@@ -1060,18 +1015,17 @@
                         <div class="resource-header">
                             <span class="resource-title">Chase Target Progress</span>
                             <span class="resource-stat font-mono" id="resourceScoreText">
-                                {{ (prediction.match_summary.target_runs - prediction.match_summary.runs_left) if
-                                prediction else '147' }} / {{ prediction.match_summary.target_runs if prediction else
-                                '185' }} runs
+                                {{ prediction.match_summary.current_score if prediction else '—' }} / {{
+                                prediction.match_summary.target_runs if prediction else '—' }} runs
                             </span>
                         </div>
                         <div class="resource-track">
                             <div class="resource-fill target-fill" id="resourceScoreFill"
-                                data-initial-width="{{ (((prediction.match_summary.target_runs - prediction.match_summary.runs_left) / prediction.match_summary.target_runs) * 100) if prediction else 79.45 }}">
+                                data-initial-width="{{ ((prediction.match_summary.current_score / prediction.match_summary.target_runs) * 100) if prediction else 0 }}">
                             </div>
                         </div>
                         <span class="resource-sub" id="resourceScoreSub">{{ prediction.match_summary.runs_left if
-                            prediction else '38' }} runs remaining to win</span>
+                            prediction else '—' }} runs remaining to win</span>
                     </div>
                 </div>
             </div>
@@ -1087,37 +1041,41 @@
                     <div class="chip-card">
                         <span class="chip-kicker">Target Total</span>
                         <span class="chip-number font-mono" id="chipTargetRuns">{{ prediction.match_summary.target_runs
-                            if prediction else '185' }}</span>
+                            if prediction else '—' }}</span>
                     </div>
                     <div class="chip-card chip-amber">
                         <span class="chip-kicker">Runs Needed</span>
                         <span class="chip-number font-mono" id="chipRunsLeft">{{ prediction.match_summary.runs_left if
-                            prediction else '38' }}</span>
+                            prediction else '—' }}</span>
                     </div>
                     <div class="chip-card">
                         <span class="chip-kicker">Balls Left</span>
                         <span class="chip-number font-mono" id="chipBallsLeft">
-                            {{ prediction.match_summary.balls_left if prediction else '24' }}
-                            <small class="chip-sub">({{ prediction.match_summary.overs_left if prediction else '4.0' }}
+                            {{ prediction.match_summary.balls_left if prediction else '—' }}
+                            {% if prediction %}
+                            <small class="chip-sub">({{ prediction.match_summary.overs_left }}
                                 ov)</small>
+                            {% endif %}
                         </span>
                     </div>
                     <div class="chip-card">
                         <span class="chip-kicker">Wickets Remaining</span>
                         <span class="chip-number font-mono" id="chipWickets">
-                            {{ prediction.match_summary.wickets if prediction else '6' }}
+                            {{ prediction.match_summary.wickets if prediction else '—' }}
+                            {% if prediction %}
                             <small class="chip-sub">/ 10</small>
+                            {% endif %}
                         </span>
                     </div>
                     <div class="chip-card">
                         <span class="chip-kicker">Current Run Rate</span>
                         <span class="chip-number font-mono" id="chipCurRate">{{ prediction.match_summary.cur_run_rate if
-                            prediction else '9.19' }}</span>
+                            prediction else '—' }}</span>
                     </div>
                     <div class="chip-card chip-cyan">
                         <span class="chip-kicker">Required Run Rate</span>
                         <span class="chip-number font-mono" id="chipReqRate">{{ prediction.match_summary.req_run_rate if
-                            prediction else '9.50' }}</span>
+                            prediction else '—' }}</span>
                     </div>
                 </div>
             </div>
@@ -1140,57 +1098,23 @@
                     {% else %}
                     <div class="ai-insight-item">
                         <span class="insight-bullet">⚡</span>
-                        <span class="insight-text">Balanced Scoring Pace: CRR (9.19) closely mirrors RRR (9.50) with a
-                            narrow delta of -0.31 rpo.</span>
-                    </div>
-                    <div class="ai-insight-item">
-                        <span class="insight-bullet">⚡</span>
-                        <span class="insight-text">Moderate Wicket Capital: 6 wickets in hand provides reasonable
-                            stability for death-over planning.</span>
-                    </div>
-                    <div class="ai-insight-item">
-                        <span class="insight-bullet">⚡</span>
-                        <span class="insight-text">Delivery Economy: 38 runs required from 24 deliveries translates to
-                            1.58 runs per ball (4.0 overs remaining).</span>
+                        <span class="insight-text">Run a match analysis to generate observations from its current state.</span>
                     </div>
                     {% endif %}
                 </div>
             </div>
 
-            <!-- MODEL BENCHMARKS (Held-out Test Evaluation) -->
+            <!-- Active prediction model; full evaluation metrics live in Model Insights -->
             <div class="modal-model-benchmark-card">
                 <div class="benchmark-header-mini">
                     <div>
-                        <span class="benchmark-kicker">ACADEMIC VALIDATION</span>
-                        <h4 class="benchmark-mini-title">Model Specifications & Held-out Test Benchmarks</h4>
+                        <span class="benchmark-kicker">PREDICTION MODEL</span>
+                        <h4 class="benchmark-mini-title">Active Classifier</h4>
                     </div>
-                    <span class="benchmark-tag-pill">Tuned XGBoost Pipeline</span>
-                </div>
-                <div class="benchmark-stats-row">
-                    <div class="b-stat">
-                        <span class="b-label">Test ROC-AUC</span>
-                        <span class="b-val font-mono highlight-cyan">99.75%</span>
-                    </div>
-                    <div class="b-stat">
-                        <span class="b-label">Test Accuracy</span>
-                        <span class="b-val font-mono highlight-green">97.55%</span>
-                    </div>
-                    <div class="b-stat">
-                        <span class="b-label">Test Precision</span>
-                        <span class="b-val font-mono">97.07%</span>
-                    </div>
-                    <div class="b-stat">
-                        <span class="b-label">Test Recall</span>
-                        <span class="b-val font-mono">98.30%</span>
-                    </div>
-                    <div class="b-stat">
-                        <span class="b-label">Test F1-Score</span>
-                        <span class="b-val font-mono">97.68%</span>
-                    </div>
+                    <span class="benchmark-tag-pill">{{ evaluation_metrics.selected_model if evaluation_metrics else 'Not verified' }} Pipeline</span>
                 </div>
                 <p class="benchmark-mini-note">
-                    Evaluated on 14,233 held-out test deliveries with leak-free scikit-learn ColumnTransformer
-                    preprocessing and tuned hyperparameters (`n_estimators: 200`, `max_depth: 5`).
+                    Predictions estimate the chasing team's win probability from current second-innings conditions. Cross-validation and held-out test results are reported once in Model Insights.
                 </p>
             </div>
 
@@ -1241,6 +1165,7 @@
         </div>
     </footer>
 
+    <script id="initialPredictionData" type="application/json">{{ prediction|tojson }}</script>
     <!-- Modular Interactive Engine -->
     <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>

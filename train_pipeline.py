@@ -30,7 +30,7 @@ class TrainPipeline:
     def run_pipeline(self):
         try:
             print("\n" + "#" * 75)
-            print("🏏 CRICKET MATCH OUTCOME PREDICTION: UNIT 5 COMPLETE TRAINING PIPELINE")
+            print("CRICKET MATCH OUTCOME PREDICTION: UNIT 5 COMPLETE TRAINING PIPELINE")
             print("#" * 75)
 
             # ==================================================================
@@ -54,13 +54,25 @@ class TrainPipeline:
             print("=" * 75)
             logging.info("Initiating Step 2: Extracting clean raw data & ColumnTransformer")
             transformation = DataTransformation()
-            X_train, X_test, y_train, y_test = transformation.get_clean_data(
-                train_path,
-                test_path
-            )
+            (
+                X_train,
+                X_test,
+                y_train,
+                y_test,
+                groups_train,
+                groups_test
+            ) = transformation.get_clean_data_with_groups(train_path, test_path)
+            if not set(groups_train).isdisjoint(set(groups_test)):
+                raise ValueError(
+                    "Reconstructed match groups overlap between train and test."
+                )
             preprocessor = transformation.get_data_transformer_object()
             print(f"Clean raw training set shape : {X_train.shape}")
             print(f"Clean raw test set shape     : {X_test.shape}")
+            print(
+                f"Match groups (train/test)    : "
+                f"{groups_train.nunique()} / {groups_test.nunique()}"
+            )
             print("Preprocessing architecture   : ColumnTransformer (median SimpleImputer +")
             print("                               StandardScaler for numeric features,")
             print("                               most_frequent SimpleImputer +")
@@ -77,6 +89,7 @@ class TrainPipeline:
             results_df = comparison.compare_models(
                 X_train=X_train,
                 y_train=y_train,
+                groups=groups_train,
                 preprocessor=preprocessor
             )
 
@@ -102,6 +115,8 @@ class TrainPipeline:
                 y_train=y_train,
                 X_test=X_test,
                 y_test=y_test,
+                groups_train=groups_train,
+                groups_test=groups_test,
                 model_name=best_model_name,
                 preprocessor=preprocessor
             )
@@ -115,7 +130,7 @@ class TrainPipeline:
             self._verify_scenarios(tuner.model_path)
 
             print("\n" + "#" * 75)
-            print("✅ UNIT 5 EXECUTION COMPLETED SUCCESSFULLY!")
+            print("UNIT 5 EXECUTION COMPLETED SUCCESSFULLY!")
             print("#" * 75)
             return {
                 "comparison_results": results_df,

@@ -1,11 +1,10 @@
 import os
 import sys
-import numpy as np
 import pandas as pd
 
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.model_selection import StratifiedGroupKFold, cross_val_score
 from sklearn.pipeline import Pipeline
 from xgboost import XGBClassifier
 
@@ -17,12 +16,12 @@ from src.components.data_transformation import DataTransformation
 class ModelComparison:
     """
     Compares baseline candidate models (Logistic Regression, Random Forest, XGBoost)
-    using 5-fold Stratified Cross-Validation with strict fold-level preprocessing
+    using 5-fold stratified, match-grouped cross-validation with strict fold-level preprocessing
     encapsulation inside an sklearn Pipeline to prevent data leakage.
     """
 
     def __init__(self):
-        self.cv = StratifiedKFold(
+        self.cv = StratifiedGroupKFold(
             n_splits=5,
             shuffle=True,
             random_state=42
@@ -34,13 +33,18 @@ class ModelComparison:
             "model_comparison.csv"
         )
 
-    def compare_models(self, X_train, y_train, preprocessor=None):
+    def compare_models(self, X_train, y_train, groups, preprocessor=None):
         """
-        Runs 5-fold cross-validation on Logistic Regression, Random Forest, and XGBoost.
+        Runs 5-fold grouped cross-validation on Logistic Regression, Random Forest, and XGBoost.
         Embeds ColumnTransformer preprocessing inside the Pipeline for each fold.
         """
         try:
-            logging.info("Starting 5-fold cross-validation model comparison (Unit 5)")
+            if groups is None or len(groups) != len(X_train):
+                raise ValueError(
+                    "One reconstructed match-group identifier is required for every training row."
+                )
+
+            logging.info("Starting 5-fold match-grouped model comparison (Unit 5)")
 
             # Retrieve unfitted ColumnTransformer if not passed
             if preprocessor is None:
@@ -75,7 +79,7 @@ class ModelComparison:
             results = []
 
             print("\n" + "=" * 70)
-            print("UNIT 5: FIVE-FOLD STRATIFIED CROSS-VALIDATION MODEL COMPARISON")
+            print("UNIT 5: FIVE-FOLD STRATIFIED GROUP CROSS-VALIDATION MODEL COMPARISON")
             print("=" * 70)
             print("DATA LEAKAGE PREVENTION: ColumnTransformer preprocessing is")
             print("encapsulated in an sklearn Pipeline and fitted solely on each")
@@ -94,13 +98,14 @@ class ModelComparison:
                     ]
                 )
 
-                # Compute ROC-AUC scores across 5 stratified folds
+                # Keep every reconstructed match group inside one validation fold.
                 scores = cross_val_score(
                     pipeline,
                     X_train,
                     y_train,
                     cv=self.cv,
                     scoring="roc_auc",
+                    groups=groups,
                     n_jobs=1
                 )
 
@@ -142,9 +147,9 @@ class ModelComparison:
             print("\nLIMITATION & METHODOLOGY NOTE:")
             print("The dataset lacks an explicit match_id column. While fold-level")
             print("pipeline preprocessing eliminates statistical feature leakage,")
-            print("row-level stratified CV may partition deliveries from the same")
-            print("match across training and validation folds. We acknowledge this")
-            print("domain limitation and do not claim match-independent cross-validation.")
+            print("Groups reconstructed from ordered innings rows remain intact in each")
+            print("fold. The source has no official match_id, so group reconstruction")
+            print("is validated against the dataset's team, target, result, and state sequence.")
             print("=" * 70 + "\n")
 
             logging.info("Model comparison completed successfully")

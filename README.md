@@ -1,6 +1,6 @@
 # 🏏 Cricket Match Outcome Prediction
 
-> An end-to-end Machine Learning pipeline predicting real-time IPL match outcomes during a second-innings run chase.
+> An end-to-end machine learning pipeline estimating IPL second-innings chase outcomes from user-provided match-state inputs.
 
 ![Python](https://img.shields.io/badge/Python-3.13.13-blue.svg)
 ![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-1.9.0-orange.svg)
@@ -14,21 +14,21 @@
 
 **IPL Win Predictor:** https://cricket-match-outcome-prediction.onrender.com
 
-Try the deployed application to predict the probability of a batting team winning an IPL run chase using real-time match-state inputs.
+Try the deployed application to predict the probability of a batting team winning an IPL run chase using user-provided match-state inputs. The application is not connected to a live cricket data feed.
 
 **Health Check:** https://cricket-match-outcome-prediction.onrender.com/health
 
 ---
 
 ## 1. Project Title
-**Cricket Match Outcome Prediction: Real-Time IPL Second-Innings Chase Analytics**
+**Cricket Match Outcome Prediction: IPL Second-Innings Chase Analytics**
 
 ---
 
 ## 2. Project Overview
 In limited-overs cricket (especially the Indian Premier League), run chases are dynamic and volatile. Match momentum swings delivery by delivery based on runs required, deliveries left, wickets in hand, ground scoring trends, and required scoring rates.
 
-This project implements an end-to-end machine learning system that models the instantaneous probability of the chasing (batting) team winning or losing at any legal point during the run chase. Built following modular software engineering standards, the pipeline encompasses data ingestion, leak-free preprocessing, 5-fold cross-validation, hyperparameter tuning, model serialization, and raw feature inference.
+This project implements an end-to-end machine learning system that estimates the probability of the chasing (batting) team winning or losing from a user-provided match state during a run chase. It does not ingest live match data. Built following modular software engineering standards, the pipeline encompasses data ingestion, leak-free preprocessing, 5-fold cross-validation, hyperparameter tuning, model serialization, and raw feature inference.
 
 ---
 
@@ -45,7 +45,7 @@ The primary technical challenge lies in capturing non-linear interactions among 
 - Perform comprehensive Exploratory Data Analysis (EDA) on IPL ball-by-ball chase dynamics.
 - Clean and validate match states, removing terminal and invalid state records.
 - Implement an automated, leak-free preprocessing architecture using `ColumnTransformer` embedded in `sklearn.pipeline.Pipeline`.
-- Benchmark multiple classification paradigms (linear baseline, bagging ensemble, gradient boosted trees) using 5-fold stratified cross-validation.
+- Benchmark multiple classification paradigms using 5-fold stratified, reconstructed-match-group cross-validation.
 - Tune the strongest candidate via `GridSearchCV` on the full pipeline.
 - Evaluate the refitted pipeline on an untouched test holdout set across standard classification metrics.
 - Serialize the complete end-to-end pipeline into `artifacts/model.pkl` to allow direct inference on raw feature inputs.
@@ -53,9 +53,9 @@ The primary technical challenge lies in capturing non-linear interactions among 
 ---
 
 ## 5. Why This Project Matters
-- **Live Broadcasting & Media Analytics:** Powers live win-probability overlays (similar to ESPNcricinfo's Forecaster).
+- **Match-State Analysis:** Estimates win probability from supplied chase parameters; connecting a live broadcast would require a separate live-data feed integration.
 - **Team Strategy & Tactical Planning:** Informs fielding captains and batting teams on whether their current scoring rate maintains positive win equity.
-- **Academic Rigor:** Demonstrates rigorous machine learning engineering by encapsulating preprocessing within cross-validation folds and transparently evaluating row-level data properties.
+- **Academic Rigor:** Encapsulates preprocessing within grouped cross-validation folds and discloses that the source has no official match identifiers.
 
 ---
 
@@ -70,10 +70,10 @@ The primary technical challenge lies in capturing non-linear interactions among 
 
 ## 7. Dataset Statistics
 - **Raw Records:** ~72,413 deliveries (13 initial columns).
-- **Filtered & Cleaned Records:** 71,161 deliveries (terminal states `balls_left <= 0` or `runs_left <= 0` and invalid inf values removed, followed by deduplication).
-- **Split Ratio:** 80% Train / 20% Test (Stratified by target `result`, `random_state=42`).
-  - **Training Partition:** 56,928 samples
-  - **Testing Partition:** 14,233 samples
+- **Filtered & Cleaned Records:** 71,166 deliveries (terminal states `balls_left <= 0` or `runs_left <= 0` and invalid inf values removed, followed by deduplication).
+- **Split Ratio:** Approximately 80% Train / 20% Test, stratified by outcome while keeping reconstructed innings groups disjoint (`random_state=42`).
+  - **Training Partition:** 56,917 deliveries across 499 reconstructed groups
+  - **Testing Partition:** 14,249 deliveries across 126 reconstructed groups
 - **Feature Dimensionality:** 9 raw features expanding to 56 transformed features following One-Hot Encoding.
 
 ---
@@ -99,9 +99,9 @@ The target variable is binary:
 - **`result = 1`**: Batting team wins the match
 - **`result = 0`**: Batting team loses the match
 
-**Class Distribution in Test Set ($N = 14,233$):**
-- Class `0` (Loss): 6,759 samples (47.49%)
-- Class `1` (Win): 7,474 samples (52.51%)
+**Class Distribution in Test Set ($N = 14,249$):**
+- Class `0` (Loss): 6,756 samples (47.41%)
+- Class `1` (Win): 7,493 samples (52.59%)
 
 ---
 
@@ -110,9 +110,9 @@ The target variable is binary:
 ```mermaid
 flowchart TD
     A["Raw Dataset: IPL_B2B_Dataset.csv"] --> B["Data Ingestion & Cleaning"]
-    B --> C["Stratified Train/Test Split (80/20)"]
-    C --> D["Train Set: 56,928 rows"]
-    C --> E["Untouched Test Set: 14,233 rows"]
+    B --> C["Stratified Group Train/Test Split (80/20)"]
+    C --> D["Train: 56,917 rows / 499 groups"]
+    C --> E["Test: 14,249 rows / 126 groups"]
     
     subgraph Preprocessing_Pipeline ["Pipeline Encapsulation"]
         F["Numerical: Median Imputer + StandardScaler"]
@@ -120,17 +120,17 @@ flowchart TD
         F & G --> H["ColumnTransformer"]
     end
     
-    D --> I["5-Fold Stratified Cross-Validation"]
+    D --> I["5-Fold StratifiedGroupKFold"]
     H --> I
     I --> J["Model Benchmark (LR, RF, XGBoost)"]
-    J --> K["Selection: XGBoost (Mean ROC-AUC: 0.99948)"]
+    J --> K["Selection: Logistic Regression (Mean ROC-AUC: 0.84740)"]
     
-    K --> L["GridSearchCV (8 combos, 40 fits, scoring='roc_auc')"]
-    L --> M["Best Pipeline (n_est=200, depth=5, lr=0.1)"]
+    K --> L["GridSearchCV (4 combos, 20 fits, scoring='roc_auc')"]
+    L --> M["Best Pipeline (C=0.01)"]
     
     M --> N["Evaluate on Untouched Test Set"]
     E --> N
-    N --> O["Test Metrics: Acc 97.55%, ROC-AUC 99.75%"]
+    N --> O["Test Metrics: Acc 75.10%, ROC-AUC 83.75%"]
     
     M --> P["Serialize Pipeline: artifacts/model.pkl"]
     P --> Q["Inference Pipeline: src/pipeline/predict_pipeline.py"]
@@ -146,11 +146,11 @@ flowchart TD
 Cricket-Match-Outcome-Prediction/
 |-- app.py                           # Flask web application & REST routes
 |-- artifacts/
-|   |-- best_model_parameters.json   # Hyperparameters discovered via GridSearchCV
+|   |-- best_model_parameters.json   # Selected model and grouped-CV hyperparameters
 |   |-- evaluation_metrics.json      # Structured test metrics and classification dict
 |   |-- evaluation_report.txt        # Detailed text evaluation report and confusion matrix
-|   |-- model.pkl                    # Serialized end-to-end pipeline (preprocessor + model)
-|   |-- model_comparison.csv         # 5-fold CV metrics for candidate models
+|   |-- model.pkl                    # Serialized end-to-end pipeline (preprocessor + selected model)
+|   |-- model_comparison.csv         # 5-fold grouped-CV metrics for candidate models
 |   \-- preprocessor.pkl             # Standalone preprocessor (preserved from Unit 4)
 |-- data/
 |   |-- processed/
@@ -158,9 +158,6 @@ Cricket-Match-Outcome-Prediction/
 |   |   \-- train.csv                # Cleaned training partition
 |   \-- raw/
 |       \-- IPL_B2B_Dataset.csv      # Raw ball-by-ball IPL dataset
-|-- docs/
-|   |-- UNIT_5_REPORT.md             # Formal Unit 5 academic evaluation report
-|   \-- UNIT_6_REPORT.md             # Formal Unit 6 deployment & pipeline report
 |-- logs/
 |   \-- *.log                        # Pipeline execution logs with timestamps
 |-- notebooks/
@@ -171,9 +168,9 @@ Cricket-Match-Outcome-Prediction/
 |   |-- logger.py                    # Rotating centralized logging configuration
 |   |-- components/
 |   |   |-- __init__.py
-|   |   |-- data_ingestion.py        # Ingestion, validation filtering, and data split
-|   |   |-- data_transformation.py   # ColumnTransformer pipeline definition
-|   |   |-- model_comparison.py      # Leak-free 5-fold CV model benchmarking
+|   |   |-- data_ingestion.py        # Ingestion, validation filtering, and group-aware split
+|   |   |-- data_transformation.py   # ColumnTransformer pipeline and group separation
+|   |   |-- model_comparison.py      # 5-fold match-grouped model benchmarking
 |   |   |-- model_trainer.py         # Baseline model training (Unit 4)
 |   |   \-- model_tuner.py           # GridSearchCV pipeline tuning & test evaluation
 |   \-- pipeline/
@@ -181,8 +178,10 @@ Cricket-Match-Outcome-Prediction/
 |       |-- predict_pipeline.py      # CustomData & PredictPipeline inference module
 |       \-- train_pipeline.py        # Pipeline training caller
 |-- static/
-|   \-- css/
-|       \-- style.css                # Dark-mode modern cricket analytics styling
+|   |-- css/
+|   |   \-- style.css                # Dark-mode modern cricket analytics styling
+|   \-- js/
+|       \-- main.js                  # Prediction interactions and PDF report download
 |-- templates/
 |   \-- index.html                   # Responsive IPL prediction form & probability gauge
 |-- .gitignore
@@ -190,7 +189,7 @@ Cricket-Match-Outcome-Prediction/
 |-- requirements.txt                 # Core environment dependencies (including gunicorn)
 |-- test_model_comparison.py         # Standalone runner for 5-fold model comparison
 |-- test_model_tuner.py              # Standalone runner for hyperparameter tuning & test evaluation
-|-- test_prediction_pipeline.py      # Unit 6 verification test suite (10 automated tests)
+|-- test_prediction_pipeline.py      # Prediction, validation, and report integration tests
 \-- train_pipeline.py                # Master Unit 5 end-to-end training pipeline
 ```
 
@@ -242,106 +241,98 @@ The data preprocessing steps implemented in `src/components/data_ingestion.py` a
 ---
 
 ## 16. Model Training and Comparison
-Three classification models representing distinct algorithmic families were compared on the 56,928-sample training set:
+Three classification models were compared on the 56,917-delivery training set (499 reconstructed groups):
 1. **Logistic Regression:** Linear baseline using L2 regularization (`max_iter=1000`, `random_state=42`).
 2. **Random Forest Classifier:** Bagging ensemble of 200 decision trees (`max_depth=15`, `min_samples_split=5`, `min_samples_leaf=2`, `random_state=42`).
 3. **XGBoost Classifier:** Extreme gradient boosted tree ensemble (`n_estimators=200`, `max_depth=6`, `learning_rate=0.1`, `subsample=0.8`, `colsample_bytree=0.8`, `eval_metric='logloss'`, `random_state=42`).
 
 ---
 
-## 17. Five-Fold Cross-Validation
+## 17. Five-Fold Match-Grouped Cross-Validation
 
 ### Data Leakage Prevention Strategy
-To ensure zero statistical leakage, preprocessing is **never pre-fitted on the entire dataset**. Instead, the unfitted `ColumnTransformer` is bundled with each candidate estimator inside an `sklearn.pipeline.Pipeline`. Across each fold of `StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`:
-- Imputation, scaling, and one-hot encoding are fitted **solely on that fold's training slice ($4/5$)**.
-- The validation slice ($1/5$) is transformed using the fold-specific fitted parameters.
+Preprocessing is **never pre-fitted on the entire dataset**. The `ColumnTransformer` is bundled with each candidate in an `sklearn.pipeline.Pipeline`. `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` keeps each reconstructed innings group in one fold, and each fold fits preprocessing only on its training rows.
+
+The source does not contain an official `match_id`. Groups are inferred from contiguous source-order rows with stable batting team, bowling team, target, and result, and checked against innings-start and match-state reset constraints. Grouped results reduce leakage from the reconstructed source sequences but cannot establish official match-wise generalization.
 
 ### Model Ranking Table (5-Fold CV ROC-AUC)
 
 | Rank | Model | Fold 1 | Fold 2 | Fold 3 | Fold 4 | Fold 5 | Mean ROC-AUC | Std Dev |
 |:---:|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| **1** | **XGBoost Classifier** | **0.99979** | **0.99953** | **0.99937** | **0.99911** | **0.99959** | **0.99948** | **0.00023** |
-| 2 | Random Forest Classifier | 0.99786 | 0.99704 | 0.99733 | 0.99693 | 0.99732 | 0.99730 | 0.00032 |
-| 3 | Logistic Regression | 0.89715 | 0.88348 | 0.89243 | 0.89458 | 0.89390 | 0.89231 | 0.00467 |
+| **1** | **Logistic Regression** | **0.83775** | **0.85836** | **0.83784** | **0.87581** | **0.82726** | **0.84740** | **0.01742** |
+| 2 | Random Forest Classifier | 0.81031 | 0.86551 | 0.82150 | 0.84622 | 0.84281 | 0.83727 | 0.01941 |
+| 3 | XGBoost Classifier | 0.78129 | 0.81165 | 0.78935 | 0.79295 | 0.83253 | 0.80156 | 0.01841 |
 
 *Saved to:* `artifacts/model_comparison.csv`
 
-**Winning Model:** XGBoost was automatically selected based on its superior mean ROC-AUC (0.99948) and lowest cross-fold variance (0.00023).
+**Selected Model:** Logistic Regression was selected because it achieved the highest mean grouped CV ROC-AUC (0.84740). The existing XGBoost candidate was retained and evaluated; it scored 0.80156 mean ROC-AUC under the grouped split.
 
 ---
 
 ## 18. Hyperparameter Tuning
-Hyperparameter optimization was conducted on the complete XGBoost pipeline via `GridSearchCV`:
-- **Cross-Validation:** 5-fold `StratifiedKFold(random_state=42)`
+Hyperparameter optimization was conducted on the selected Logistic Regression pipeline via `GridSearchCV`:
+- **Cross-Validation:** 5-fold `StratifiedGroupKFold(random_state=42)`
 - **Evaluation Metric:** `scoring='roc_auc'`
-- **Refit Strategy:** `refit=True` (retrains the winning pipeline on all 56,928 training samples)
+- **Refit Strategy:** `refit=True` (retrains the selected pipeline on all 56,917 training samples)
 - **Grid Space:**
-  - `model__n_estimators`: `[100, 200]`
-  - `model__max_depth`: `[3, 5]`
-  - `model__learning_rate`: `[0.05, 0.1]`
-  - `model__subsample`: `[0.8]`
-  - `model__colsample_bytree`: `[0.8]`
-- **Total Executions:** 8 parameter combinations $\times$ 5 folds = 40 fits.
+  - `model__C`: `[0.01, 0.1, 1.0, 10.0]`
+- **Total Executions:** 4 parameter combinations $\times$ 5 folds = 20 fits.
 
 ### Optimal Hyperparameters Found:
 ```json
 {
-  "n_estimators": 200,
-  "max_depth": 5,
-  "learning_rate": 0.1,
-  "subsample": 0.8,
-  "colsample_bytree": 0.8
+  "C": 0.01
 }
 ```
-- **Best 5-Fold Cross-Validation ROC-AUC:** **0.99721**  
+- **Best 5-Fold Grouped Cross-Validation ROC-AUC:** **0.86156**
 *Saved to:* `artifacts/best_model_parameters.json`
 
 ---
 
 ## 19. Model Evaluation Results
-The refitted pipeline was evaluated against the untouched holdout test partition ($N = 14,233$ deliveries), which was never used during model comparison or tuning:
+The refitted pipeline was evaluated against the untouched held-out reconstructed groups ($N = 14,249$ deliveries, 126 groups), which were not used during model comparison or tuning:
 
 | Metric | Score | Percentage |
 |---|:---:|:---:|
-| **Accuracy** | **0.97548** | **97.55%** |
-| **ROC-AUC** | **0.99749** | **99.75%** |
-| **Precision** | **0.97067** | **97.07%** |
-| **Recall** | **0.98301** | **98.30%** |
-| **F1-Score** | **0.97680** | **97.68%** |
+| **Accuracy** | **0.75100** | **75.10%** |
+| **ROC-AUC** | **0.83746** | **83.75%** |
+| **Precision** | **0.75727** | **75.73%** |
+| **Recall** | **0.77486** | **77.49%** |
+| **F1-Score** | **0.76596** | **76.60%** |
 
 ### Cross-Validation vs. Holdout Test Comparison:
-- **Best 5-Fold CV ROC-AUC:** `0.99721`
-- **Final Test ROC-AUC:** `0.99749`
-- **Absolute Delta:** `+0.00028` ($< 0.03\%$)
+- **Best 5-Fold Grouped CV ROC-AUC:** `0.86156`
+- **Final Grouped Test ROC-AUC:** `0.83746`
+- **Absolute Delta:** `-0.02410`
 
-The negligible difference confirms that the pipeline generalized effectively across the test partition without overfitting.
+The grouped holdout score is lower than the best grouped CV score. These results are reported as measured; they do not justify the unusually high earlier row-wise performance as unseen-match generalization.
 
 ---
 
 ## 20. Confusion Matrix
-Evaluated on the 14,233 test set deliveries:
+Evaluated on the 14,249 test-set deliveries:
 
-$$\begin{pmatrix} \text{TN} = 6537 & \text{FP} = 222 \\ \text{FN} = 127 & \text{TP} = 7347 \end{pmatrix}$$
+$$\begin{pmatrix} \text{TN} = 4895 & \text{FP} = 1861 \\ \text{FN} = 1687 & \text{TP} = 5806 \end{pmatrix}$$
 
 | Metric Component | Count | Rate (%) | Description |
 |---|:---:|:---:|---|
-| **True Negatives (TN)** | **6,537** | 96.72% | Batting team lost and correctly predicted as Loss (0) |
-| **True Positives (TP)** | **7,347** | 98.30% | Batting team won and correctly predicted as Win (1) |
-| **False Positives (FP)** | **222** | 3.28% | Batting team lost but incorrectly predicted as Win (1) |
-| **False Negatives (FN)** | **127** | 1.70% | Batting team won but incorrectly predicted as Loss (0) |
-| **Total Correct** | **13,884** | **97.55%** | Overall correct classifications |
-| **Total Errors** | **349** | **2.45%** | Total misclassifications |
+| **True Negatives (TN)** | **4,895** | 72.45% of actual losses | Batting team lost and correctly predicted as Loss (0) |
+| **True Positives (TP)** | **5,806** | 77.49% of actual wins | Batting team won and correctly predicted as Win (1) |
+| **False Positives (FP)** | **1,861** | 27.55% of actual losses | Batting team lost but incorrectly predicted as Win (1) |
+| **False Negatives (FN)** | **1,687** | 22.51% of actual wins | Batting team won but incorrectly predicted as Loss (0) |
+| **Total Correct** | **10,701** | **75.10%** | Overall correct classifications |
+| **Total Errors** | **3,548** | **24.90%** | Total misclassifications |
 
 ### Detailed Classification Report:
 ```text
               precision    recall  f1-score   support
 
-    Loss (0)    0.98094   0.96715   0.97400      6759
-     Win (1)    0.97067   0.98301   0.97680      7474
+   Loss (0)    0.74369   0.72454   0.73399      6756
+    Win (1)    0.75727   0.77486   0.76596      7493
 
-    accuracy                        0.97548     14233
-   macro avg    0.97581   0.97508   0.97540     14233
-weighted avg    0.97555   0.97548   0.97547     14233
+   accuracy                        0.75100     14249
+  macro avg    0.75048   0.74970   0.74998     14249
+weighted avg    0.75083   0.75100   0.75080     14249
 ```
 
 ---
@@ -349,8 +340,8 @@ weighted avg    0.97555   0.97548   0.97547     14233
 ## 21. Model Serialization & Prediction Architecture
 
 ### Pipeline Packaging
-The complete fitted pipeline (`ColumnTransformer` preprocessing + tuned `XGBClassifier`) is serialized to:
-- **Primary Artifact:** `artifacts/model.pkl` (~411 KB)
+The complete fitted pipeline (`ColumnTransformer` preprocessing + tuned Logistic Regression, `C=0.01`) is serialized to:
+- **Primary Artifact:** `artifacts/model.pkl`
 - **Serialization Methods:** Fully compatible with both `joblib` and `pickle`.
 - **Inference Advantage:** The pipeline accepts raw pandas DataFrames with original strings and numbers, performing internal imputation, one-hot encoding, and scaling before scoring. The legacy `artifacts/preprocessor.pkl` from Unit 4 is bypassed during inference.
 
@@ -362,7 +353,7 @@ The complete fitted pipeline (`ColumnTransformer` preprocessing + tuned `XGBClas
 
 ## 22. Prediction Example & Local Verification
 
-The serialized model was reloaded and tested on a sample match chase state:
+The serialized model is reloaded and tested on a sample match chase state:
 
 ### Input Features:
 ```python
@@ -379,12 +370,7 @@ sample_input = pd.DataFrame([{
 }])
 ```
 
-### Model Prediction Output:
-- **Predicted Class:** `1` (Batting Team Wins)
-- **Win Probability ($P(\text{Win})$):** **88.66%**
-- **Loss Probability ($P(\text{Loss})$):** **11.34%**
-
-*Note: These predictions reflect probabilities learned from the current dataset evaluation under row-level partitioning, rather than guaranteed real-world future match outcomes.*
+The output is generated dynamically from `artifacts/model.pkl`; it is not a fixed example percentage. The model estimates the chasing team's win probability from user-provided second-innings conditions and is not connected to a live data feed.
 
 ---
 
@@ -432,8 +418,8 @@ Executes data ingestion, extracts clean raw features, runs leak-free 5-fold CV a
 .\venv\Scripts\python.exe test_model_comparison.py
 ```
 
-### Step 2: Run Hyperparameter Tuning & Model Training (Unit 5)
-Runs `GridSearchCV` on the XGBoost pipeline, evaluates performance on the untouched test holdout set, saves `artifacts/model.pkl`, and verifies reload inference:
+### Step 2: Run Grouped Model Selection, Hyperparameter Tuning & Evaluation (Unit 5)
+Repeats grouped candidate comparison, tunes the best candidate with `GridSearchCV`, evaluates on the untouched grouped holdout, saves `artifacts/model.pkl`, and verifies reload inference:
 ```powershell
 .\venv\Scripts\python.exe test_model_tuner.py
 ```
@@ -445,7 +431,7 @@ Runs the entire Unit 5 pipeline from raw data to serialized model, generating co
 ```
 
 ### Step 4: Run the Prediction Pipeline Test Suite (Unit 6)
-Executes the automated 10-point test suite validating `CustomData`, `PredictPipeline`, sanity scenarios, input validation, and Flask routes:
+Executes the prediction, probability, validation, grouped-ingestion, PDF report, and Flask route tests:
 ```powershell
 .\venv\Scripts\python.exe test_prediction_pipeline.py
 ```
@@ -461,10 +447,11 @@ http://127.0.0.1:5000/
 ```
 The application features:
 - Interactive dropdowns for IPL teams and match cities.
-- Real-time "Auto-Calculate Rates" helper.
+- Instant "Auto-Calculate Rates" helper.
 - Instant "Load Realistic Sample" button.
 - Responsive light and dark probability gauge with match situation chips.
 - One-click Light/Dark/System theme toggle, saved in the browser and synced with the device in System mode.
+- A downloadable PDF analysis report with the current model prediction, calculated match observations, charts, and grouped holdout metrics.
 - Health probe endpoint at `http://127.0.0.1:5000/health`.
 
 ---
@@ -491,10 +478,10 @@ The project is packaged for deployment on Render as a Web Service:
 
 | Artifact Path | Format | Description |
 |---|---|---|
-| `artifacts/model.pkl` | Binary (Pickle/Joblib) | Complete fitted preprocessing + XGBoost pipeline for raw input prediction |
+| `artifacts/model.pkl` | Binary (Pickle) | Complete fitted preprocessing + selected classifier pipeline for raw input prediction |
 | `artifacts/model_comparison.csv` | CSV | 5-fold CV ROC-AUC scores, standard deviations, and rankings |
 | `artifacts/best_model_parameters.json` | JSON | Optimal hyperparameters and best CV score from GridSearchCV |
-| `artifacts/evaluation_report.txt` | Plain Text | Full test evaluation report, confusion matrix, and notes |
+| `artifacts/evaluation_report.txt` | Plain Text | Full grouped holdout evaluation report, confusion matrix, and methodology notes |
 | `artifacts/evaluation_metrics.json` | JSON | Structured dictionary of test metrics and classification metrics |
 | `artifacts/preprocessor.pkl` | Binary (Pickle) | Standalone preprocessor object preserved from Unit 4 |
 
@@ -503,15 +490,15 @@ The project is packaged for deployment on Render as a Web Service:
 ## 27. Limitations and Methodological Constraints
 
 1. **Absence of Match Identifier:** The dataset lacks an explicit `match_id` column. The numerical index is only a row identifier and cannot be used as a match identifier.
-2. **Row-Level Partitioning Effect:** While strict pipeline encapsulation inside CV folds prevents statistical feature leakage (mean, median, scaling leakage), standard stratified row-level cross-validation randomly splits individual deliveries. Consequently, deliveries from the same match may appear across both training and validation/test folds.
-3. **Generalization Scope:** Because deliveries within a single match share environmental factors (pitch condition, weather, dew, match psychology), row-level validation results can be optimistic compared to a strict group-based match split. Match-independent generalization cannot be claimed without ground-truth match identifiers.
+2. **Reconstructed Group Limitation:** Groups are inferred from contiguous source-order innings sequences because there is no official `match_id`. The checks and group-disjoint partitions reduce same-group leakage, but the inferred groups are not verified official match identifiers.
+3. **Generalization Scope:** The displayed metrics are evaluated on held-out reconstructed groups and are more appropriate than the earlier row-wise split for this dataset. Their validity still depends on the accuracy of source-order group reconstruction and should not be described as official match-wise validation.
 4. **Absence of Match Toss:** The dataset does not include toss winner or decision data, so toss influence is omitted to preserve dataset authenticity.
 
 ---
 
 ## 28. Future Improvements
 - **Match Re-identification & Group Validation:** Explore heuristics or external IPL metadata to reconstruct match groupings for `GroupKFold` cross-validation.
-- **Dynamic Ball-by-Ball Live Charting:** Plot dynamic probability shift curves delivery-by-delivery during a live match.
+- **Live-Feed Integration and Dynamic Ball-by-Ball Charting:** Connect a live data provider and plot probability shifts delivery-by-delivery during a match.
 - **Innings 1 Outcome Prediction:** Extend modeling to predict first-innings par scores based on batting team lineup and venue historical trends.
 
 ---

@@ -1,5 +1,6 @@
 import os
 import sys
+import math
 import pandas as pd
 import joblib
 
@@ -171,8 +172,39 @@ class PredictPipeline:
             raw_proba = self.model.predict_proba(ordered_features)
 
             predicted_class = int(raw_pred[0])
-            loss_probability = float(raw_proba[0][0])
-            win_probability = float(raw_proba[0][1])
+            classes = [int(label) for label in self.model.classes_]
+            if 0 not in classes or 1 not in classes:
+                raise ValueError(f"Model classes must include 0 and 1; received {classes}.")
+
+            class_probabilities = raw_proba[0]
+            if len(class_probabilities) != len(classes):
+                raise ValueError("Model probability output does not match its class labels.")
+
+            probability_by_class = {
+                label: float(class_probabilities[index])
+                for index, label in enumerate(classes)
+            }
+            loss_probability = probability_by_class[0]
+            win_probability = probability_by_class[1]
+
+            if not all(
+                math.isfinite(probability) and 0.0 <= probability <= 1.0
+                for probability in probability_by_class.values()
+            ):
+                raise ValueError("Model returned invalid class probabilities.")
+
+            if not math.isclose(
+                loss_probability + win_probability, 1.0, abs_tol=1e-6
+            ):
+                raise ValueError("Model class probabilities do not sum to 1.")
+
+            most_likely_class = max(
+                probability_by_class, key=probability_by_class.get
+            )
+            if predicted_class != most_likely_class:
+                raise ValueError(
+                    "Model class prediction does not match its highest class probability."
+                )
 
             logging.info(
                 f"Prediction complete. Class: {predicted_class}, "

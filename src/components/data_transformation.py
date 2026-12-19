@@ -7,6 +7,7 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 
+from src.components.data_ingestion import MATCH_GROUP_COLUMN
 from src.logger import logging
 from src.exception import CustomException
 
@@ -98,10 +99,18 @@ class DataTransformation:
 
             target_column = 'result'
 
-            X_train = train_df.drop(columns=[target_column])
+            train_drop_columns = [
+                column for column in (target_column, MATCH_GROUP_COLUMN)
+                if column in train_df
+            ]
+            test_drop_columns = [
+                column for column in (target_column, MATCH_GROUP_COLUMN)
+                if column in test_df
+            ]
+            X_train = train_df.drop(columns=train_drop_columns)
             y_train = train_df[target_column]
 
-            X_test = test_df.drop(columns=[target_column])
+            X_test = test_df.drop(columns=test_drop_columns)
             y_test = test_df[target_column]
 
             X_train = X_train.replace(
@@ -172,24 +181,34 @@ class DataTransformation:
             )
             raise CustomException(e, sys)
 
-    def get_clean_data(self, train_path, test_path):
+    def get_clean_data_with_groups(self, train_path, test_path):
         """
-        Loads the train and test CSV files, removes terminal/invalid states
-        and non-finite values, and returns clean raw feature DataFrames and targets
-        without fitting or applying preprocessing (enabling leak-free Pipeline usage in CV).
+        Returns clean raw model features, targets, and separate reconstructed match groups.
         """
         try:
-            logging.info("Loading clean raw data for leak-free pipeline cross-validation")
+            logging.info("Loading clean raw data and reconstructed match groups")
 
             train_df = pd.read_csv(train_path)
             test_df = pd.read_csv(test_path)
 
+            for partition_name, partition in (
+                ("training", train_df),
+                ("test", test_df)
+            ):
+                if MATCH_GROUP_COLUMN not in partition.columns:
+                    raise ValueError(
+                        f"The {partition_name} partition has no reconstructed "
+                        "match-group identifiers. Rerun data ingestion before training."
+                    )
+
             target_column = 'result'
 
-            X_train = train_df.drop(columns=[target_column])
+            groups_train = train_df[MATCH_GROUP_COLUMN]
+            groups_test = test_df[MATCH_GROUP_COLUMN]
+            X_train = train_df.drop(columns=[target_column, MATCH_GROUP_COLUMN])
             y_train = train_df[target_column]
 
-            X_test = test_df.drop(columns=[target_column])
+            X_test = test_df.drop(columns=[target_column, MATCH_GROUP_COLUMN])
             y_test = test_df[target_column]
 
             X_train = X_train.replace([np.inf, -np.inf], np.nan)
@@ -205,20 +224,42 @@ class DataTransformation:
                 (X_test['runs_left'] > 0)
             )
 
-            X_train = X_train[train_valid].copy().reset_index(drop=True)
-            y_train = y_train.loc[X_train.index].reset_index(drop=True)
+            X_train = X_train.loc[train_valid].copy().reset_index(drop=True)
+            y_train = y_train.loc[train_valid].reset_index(drop=True)
+            groups_train = groups_train.loc[train_valid].reset_index(drop=True)
 
-            X_test = X_test[test_valid].copy().reset_index(drop=True)
-            y_test = y_test.loc[X_test.index].reset_index(drop=True)
+            X_test = X_test.loc[test_valid].copy().reset_index(drop=True)
+            y_test = y_test.loc[test_valid].reset_index(drop=True)
+            groups_test = groups_test.loc[test_valid].reset_index(drop=True)
+
+            if not set(groups_train).isdisjoint(set(groups_test)):
+                raise ValueError(
+                    "Training and test partitions contain overlapping match groups."
+                )
 
             logging.info(
                 f"Clean raw train shape: {X_train.shape}, test shape: {X_test.shape}"
             )
 
-            return X_train, X_test, y_train, y_test
+            return (
+                X_train,
+                X_test,
+                y_train,
+                y_test,
+                groups_train,
+                groups_test
+            )
 
         except Exception as e:
             logging.error(
                 "Exception occurred while loading clean raw data"
             )
             raise CustomException(e, sys)
+
+    def get_clean_data(self, train_path, test_path):
+        """Backward-compatible feature/target loader without group metadata."""
+        X_train, X_test, y_train, y_test, _, _ = self.get_clean_data_with_groups(
+            train_path,
+            test_path
+        )
+        return X_train, X_test, y_train, y_test

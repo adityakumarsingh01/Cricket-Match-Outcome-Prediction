@@ -2,6 +2,7 @@ import os
 import sys
 from src.components.data_ingestion import DataIngestion
 from src.components.data_transformation import DataTransformation
+from src.components.model_comparison import ModelComparison
 from src.components.model_tuner import ModelTuner
 
 
@@ -17,25 +18,44 @@ if __name__ == "__main__":
         # 2. Extract clean raw features
         print("\n[Step 2] Extracting clean raw train/test partitions...")
         transformation = DataTransformation()
-        X_train, X_test, y_train, y_test = transformation.get_clean_data(
-            train_path,
-            test_path
-        )
+        (
+            X_train,
+            X_test,
+            y_train,
+            y_test,
+            groups_train,
+            groups_test
+        ) = transformation.get_clean_data_with_groups(train_path, test_path)
+        if not set(groups_train).isdisjoint(set(groups_test)):
+            raise ValueError("Reconstructed train/test match groups overlap.")
         preprocessor = transformation.get_data_transformer_object()
 
-        # 3. Model Tuner
-        print("\n[Step 3] Initiating Model Tuner on XGBoost...")
+        # 3. Select the best candidate with the same grouped validation as the master pipeline.
+        print("\n[Step 3] Selecting the best candidate with grouped cross-validation...")
+        comparison = ModelComparison()
+        comparison_results = comparison.compare_models(
+            X_train=X_train,
+            y_train=y_train,
+            groups=groups_train,
+            preprocessor=preprocessor
+        )
+        selected_model = comparison_results.iloc[0]["Model"]
+
+        # 4. Tune the selected model.
+        print(f"\n[Step 4] Initiating Model Tuner on {selected_model}...")
         tuner = ModelTuner()
         best_pipeline, best_params, metrics = tuner.initiate_model_tuning(
             X_train=X_train,
             y_train=y_train,
             X_test=X_test,
             y_test=y_test,
-            model_name="XGBoost",
+            groups_train=groups_train,
+            groups_test=groups_test,
+            model_name=selected_model,
             preprocessor=preprocessor
         )
 
-        # 4. Verify artifact existence
+        # 5. Verify artifact existence
         required_artifacts = [
             os.path.join("artifacts", "model.pkl"),
             os.path.join("artifacts", "best_model_parameters.json"),

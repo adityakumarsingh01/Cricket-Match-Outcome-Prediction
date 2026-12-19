@@ -1,6 +1,6 @@
 pandas==2.2.3
 numpy==2.2.2
-scikit-learn
+scikit-learn>=1.1
 matplotlib
 seaborn
 jupyter

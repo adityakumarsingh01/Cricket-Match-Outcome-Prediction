@@ -5,7 +5,7 @@ import pickle
 import numpy as np
 import pandas as pd
 
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
+from sklearn.model_selection import GridSearchCV, StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier
@@ -51,18 +51,30 @@ class ModelTuner:
             "evaluation_metrics.json"
         )
 
-        self.cv = StratifiedKFold(
+        self.cv = StratifiedGroupKFold(
             n_splits=5,
             shuffle=True,
             random_state=42
         )
 
-    def tune_model(self, X_train, y_train, model_name="XGBoost", preprocessor=None):
+    def tune_model(
+        self,
+        X_train,
+        y_train,
+        groups,
+        model_name="XGBoost",
+        preprocessor=None
+    ):
         """
         Tunes the selected model using GridSearchCV embedded within an sklearn Pipeline.
-        Ensures preprocessing is re-fit inside each CV fold.
+        Keeps reconstructed match groups intact and re-fits preprocessing inside each fold.
         """
         try:
+            if groups is None or len(groups) != len(X_train):
+                raise ValueError(
+                    "One reconstructed match-group identifier is required for every training row."
+                )
+
             logging.info(f"Hyperparameter tuning started for best model: {model_name}")
 
             if preprocessor is None:
@@ -115,7 +127,10 @@ class ModelTuner:
             print(f"UNIT 5: HYPERPARAMETER TUNING VIA GRIDSEARCHCV ({model_name})")
             print("=" * 70)
             print(f"Total parameter combinations: {np.prod([len(v) for v in param_grid.values()])}")
-            print(f"Cross-Validation: 5-Fold StratifiedKFold (scoring='roc_auc', refit=True)")
+            print(
+                "Cross-Validation: 5-Fold StratifiedGroupKFold "
+                "(scoring='roc_auc', refit=True)"
+            )
             print("=" * 70)
 
             grid_search = GridSearchCV(
@@ -129,7 +144,7 @@ class ModelTuner:
             )
 
             logging.info("Fitting GridSearchCV on training dataset...")
-            grid_search.fit(X_train, y_train)
+            grid_search.fit(X_train, y_train, groups=groups)
 
             best_pipeline = grid_search.best_estimator_
             best_cv_score = float(grid_search.best_score_)
@@ -155,6 +170,8 @@ class ModelTuner:
             params_to_save = {
                 "selected_model": model_name,
                 "best_cv_roc_auc": round(best_cv_score, 5),
+                "cross_validation_method": "5-fold StratifiedGroupKFold",
+                "cross_validation_scoring": "roc_auc",
                 "best_hyperparameters": clean_params,
                 "pipeline_grid_params": best_params
             }
@@ -170,17 +187,38 @@ class ModelTuner:
             logging.error("Exception occurred during hyperparameter tuning")
             raise CustomException(e, sys)
 
-    def evaluate_test(self, pipeline, X_test, y_test, best_cv_score=None):
+    def evaluate_test(
+        self,
+        pipeline,
+        X_test,
+        y_test,
+        best_cv_score=None,
+        train_match_group_count=None,
+        test_groups=None
+    ):
         """
         Evaluates the refitted pipeline on the untouched test set.
         Computes Accuracy, ROC-AUC, Precision, Recall, F1, Confusion Matrix,
         and Classification Report.
         """
         try:
-            logging.info("Starting final evaluation on untouched test dataset")
+            if test_groups is None or len(test_groups) != len(X_test):
+                raise ValueError(
+                    "One reconstructed match-group identifier is required for every test row."
+                )
 
+            test_match_group_count = int(pd.Series(test_groups).nunique())
+            logging.info(
+                "Starting final evaluation on the match-group-disjoint test partition"
+            )
+
+            classes = list(pipeline.classes_)
+            if 0 not in classes or 1 not in classes:
+                raise ValueError(
+                    f"Model classes must include 0 and 1; received {classes}."
+                )
             y_pred = pipeline.predict(X_test)
-            y_proba = pipeline.predict_proba(X_test)[:, 1]
+            y_proba = pipeline.predict_proba(X_test)[:, classes.index(1)]
 
             acc = float(accuracy_score(y_test, y_pred))
             auc = float(roc_auc_score(y_test, y_proba))
@@ -188,7 +226,7 @@ class ModelTuner:
             rec = float(recall_score(y_test, y_pred))
             f1 = float(f1_score(y_test, y_pred))
 
-            cm = confusion_matrix(y_test, y_pred)
+            cm = confusion_matrix(y_test, y_pred, labels=[0, 1])
             tn, fp, fn, tp = cm.ravel()
 
             cls_report_str = classification_report(
@@ -234,23 +272,37 @@ class ModelTuner:
             diff_str = (
                 f"{auc - best_cv_score:+.5f}"
                 if best_cv_score is not None
-                else "N/A"
+                else "Not recorded"
             )
             cv_score_str = (
                 f"{best_cv_score:.5f}"
                 if best_cv_score is not None
-                else "N/A"
+                else "Not recorded"
+            )
+            classifier_names = {
+                "LogisticRegression": "Logistic Regression",
+                "RandomForestClassifier": "Random Forest",
+                "XGBClassifier": "XGBoost"
+            }
+            selected_model = classifier_names.get(
+                type(pipeline.named_steps["model"]).__name__,
+                type(pipeline.named_steps["model"]).__name__
             )
             report_content = (
                 "======================================================================\n"
                 "CRICKET MATCH OUTCOME PREDICTION: UNIT 5 FINAL EVALUATION REPORT\n"
                 "======================================================================\n\n"
+                f"Selected Classifier: {selected_model}\n"
                 f"Evaluation Target: 'result' (0 = Loss, 1 = Win)\n"
                 f"Test Dataset Samples: {len(y_test):,}\n\n"
                 "--- CROSS-VALIDATION VS TEST PERFORMANCE ---\n"
-                f"Best 5-Fold CV ROC-AUC : {cv_score_str}\n"
-                f"Final Test ROC-AUC     : {auc:.5f}\n"
-                f"ROC-AUC Difference     : {diff_str}\n\n"
+                f"Tuned 5-Fold Grouped CV ROC-AUC : {cv_score_str}\n"
+                f"Held-out Test ROC-AUC           : {auc:.5f}\n"
+                f"ROC-AUC Difference              : {diff_str}\n\n"
+                "Cross-validation scoring: ROC-AUC\n"
+                "Validation Method: 5-fold StratifiedGroupKFold on training groups\n"
+                "Test Match Groups: "
+                f"{test_match_group_count:,} (held out from model fitting and CV)\n\n"
                 "--- FINAL TEST METRICS ---\n"
                 f"Accuracy               : {acc:.5f}\n"
                 f"ROC-AUC                : {auc:.5f}\n"
@@ -270,13 +322,13 @@ class ModelTuner:
                 "   were encapsulated inside the scikit-learn Pipeline and fitted solely\n"
                 "   on training folds during CV and only on training data during final fit.\n"
                 "   The test partition remained strictly untouched until final evaluation.\n\n"
-                "2. Dataset Limitation (Row-level vs Match-level split):\n"
-                "   The dataset contains ball-by-ball chase states without an explicit\n"
-                "   match_id identifier. As a result, row-level random stratification may\n"
-                "   place deliveries from the same match in both train and test partitions.\n"
-                "   This is an inherent limitation of the raw dataset structure and is\n"
-                "   documented for academic integrity; match-independent generalization\n"
-                "   cannot be claimed without a ground-truth match grouping identifier.\n"
+                "2. Match-wise data partitioning:\n"
+                "   The dataset has no official match_id. Groups are reconstructed from\n"
+                "   contiguous source-order sequences with constant teams, target, and\n"
+                "   outcome, and validated against innings-start and state-reset checks.\n"
+                "   Whole reconstructed groups are kept in a single train, validation,\n"
+                "   or test partition. This is a source-order reconstruction, not an\n"
+                "   official match identifier, and should be treated as such.\n"
                 "======================================================================\n"
             )
 
@@ -296,6 +348,13 @@ class ModelTuner:
                     "tp": int(tp)
                 },
                 "best_cv_roc_auc": best_cv_score,
+                "selected_model": selected_model,
+                "cross_validation_method": "5-fold StratifiedGroupKFold",
+                "cross_validation_scoring": "roc_auc",
+                "evaluation_method": "StratifiedGroupKFold held-out match-group fold",
+                "train_match_groups": train_match_group_count,
+                "test_match_groups": test_match_group_count,
+                "test_samples": int(len(y_test)),
                 "classification_report": cls_report_dict
             }
 
@@ -343,6 +402,8 @@ class ModelTuner:
         y_train,
         X_test,
         y_test,
+        groups_train,
+        groups_test,
         model_name="XGBoost",
         preprocessor=None
     ):
@@ -354,6 +415,7 @@ class ModelTuner:
             best_pipeline, clean_params, best_cv_score = self.tune_model(
                 X_train=X_train,
                 y_train=y_train,
+                groups=groups_train,
                 model_name=model_name,
                 preprocessor=preprocessor
             )
@@ -366,7 +428,9 @@ class ModelTuner:
                 pipeline=best_pipeline,
                 X_test=X_test,
                 y_test=y_test,
-                best_cv_score=best_cv_score
+                best_cv_score=best_cv_score,
+                train_match_group_count=int(pd.Series(groups_train).nunique()),
+                test_groups=groups_test
             )
 
             # 4. Verification: Test reloading and inference with raw input
