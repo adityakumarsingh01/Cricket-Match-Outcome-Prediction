@@ -229,8 +229,7 @@
                 <span class="section-tag">PREDICTION DASHBOARD</span>
                 <h2 class="section-heading">Match Chase State Simulator</h2>
                 <p class="section-description">
-                    Configure second-innings chase parameters below to generate on-demand model predictions and
-                    calibrated win/loss probabilities.
+                    Configure second-innings chase parameters to generate model-based predictions and estimated win/loss probabilities.
                 </p>
             </div>
 
@@ -493,7 +492,7 @@
                 <div class="metric-summary-box">
                     <span class="box-kicker">Precision</span>
                     <span class="box-number font-mono">{% if evaluation_metrics %}{{ '%.2f%%'|format(evaluation_metrics.precision * 100) }}{% else %}—{% endif %}</span>
-                    <span class="box-desc">Low false positive rate</span>
+                    <span class="box-desc">Share of predicted wins that were actual wins.</span>
                 </div>
                 <div class="metric-summary-box">
                     <span class="box-kicker">Recall</span>
@@ -578,7 +577,7 @@
                     <div class="step-num">01</div>
                     <div class="step-content">
                         <h4 class="step-title">IPL Ball-by-Ball Dataset</h4>
-                        <p class="step-detail">~72,413 raw delivery records representing 2nd innings chase states.</p>
+                        <p class="step-detail">Approximately 72,413 historical IPL ball-by-ball delivery records used to construct second-innings chase-state data.</p>
                     </div>
                 </div>
 
@@ -649,7 +648,7 @@
                     <div class="about-block">
                         <h4 class="about-label">Project Objective</h4>
                         <p class="about-body">
-                            Develop a reproducible, production-grade machine learning system to predict the win/loss
+                            Develop a reproducible, End-to-end machine learning system to predict the win/loss
                             probability of an IPL chasing team at any legal point during the second innings based on
                             instantaneous game dynamics.
                         </p>
@@ -661,7 +660,9 @@
                             <span class="pill">Python 3.13</span>
                             <span class="pill">Flask</span>
                             <span class="pill">Scikit-Learn</span>
-                            <span class="pill">XGBoost candidate</span>
+                            <span class="pill">Logistic Regression - Selected Model</span>
+                            <span class="pill">Random Forest - Comparison Model</span>
+                            <span class="pill">XGBoost - Comparison Model</span>
                             <span class="pill">Pandas</span>
                             <span class="pill">NumPy</span>
                             <span class="pill">Joblib</span>
@@ -1160,7 +1161,11 @@
                     <span>README.md</span>
                     <span class="ext-arrow">↗</span>
                 </a>
-                <a href="#about" class="footer-link">Project Documentation</a>
+                <a href="https://github.com/adityakumarsingh01/Cricket-Match-Outcome-Prediction/blob/main/README.md"
+                    target="_blank" rel="noopener noreferrer" class="footer-link">
+                    <span>Project Documentation</span>
+                    <span class="ext-arrow">↗</span>
+                </a>
             </div>
         </div>
     </footer>
