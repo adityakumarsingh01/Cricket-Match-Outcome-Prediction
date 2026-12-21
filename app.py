@@ -538,7 +538,7 @@ def health():
 
 @app.route("/report", methods=["POST"])
 def download_report():
-    """Recompute a validated scenario and generate a PDF with the saved evaluation artifacts."""
+    """Recompute a validated scenario and generate a text report with saved evaluation data."""
     payload = request.get_json(silent=True)
     prediction = payload.get("prediction") if isinstance(payload, dict) else None
     if not isinstance(prediction, dict) or not isinstance(prediction.get("match_summary"), dict):
@@ -615,144 +615,90 @@ def download_report():
             "match_summary": summary
         }
     except Exception as error:
-        logging.error("Unable to recompute model prediction for PDF report: %s", error)
+        logging.error("Unable to recompute model prediction for text report: %s", error)
         return jsonify({
             "status": "error",
             "message": "The match scenario could not be recomputed for the report."
         }), 500
 
-    try:
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
-        from matplotlib.backends.backend_pdf import PdfPages
-    except ImportError as error:
-        logging.error("PDF report dependency is unavailable: %s", error)
-        return jsonify({"status": "error", "message": "PDF report generation is unavailable."}), 503
-
-    current_score = target_runs - runs_left
-    balls_bowled = 120 - balls_left
-    overs_completed = balls_bowled // 6
-    wickets_lost = 10 - wickets
-    report_buffer = BytesIO()
     generated_at = datetime.now().astimezone()
-    generated_label = generated_at.strftime("%B %d, %Y at %H:%M %Z")
-    colors = {"navy": "#101a2d", "cyan": "#00c8e8", "blue": "#4b8cff", "muted": "#667085"}
+    generated_label = generated_at.strftime("%Y-%m-%d %H:%M:%S %Z (UTC%z)")
+    confusion = metrics["confusion_matrix"]
+    report_text = f"""
+============================================================
+          CRICKET MATCH PREDICTION REPORT
+============================================================
 
-    with PdfPages(report_buffer) as pdf:
-        figure = plt.figure(figsize=(8.27, 11.69), facecolor="white")
-        figure.text(0.08, 0.95, "IPL WIN PREDICTOR", fontsize=20, weight="bold", color=colors["navy"])
-        figure.text(
-            0.08, 0.92,
-            f"Match Scenario Analysis | {metrics['selected_model']} Pipeline",
-            fontsize=11, color=colors["muted"]
-        )
-        figure.text(0.08, 0.89, "Generated " + generated_label, fontsize=9, color=colors["muted"])
-        figure.text(0.08, 0.84, "MATCH DETAILS", fontsize=11, weight="bold", color=colors["navy"])
-        details = (
-            f"Chasing team: {prediction['batting_team']}    |    Defending team: {prediction['bowling_team']}\n"
-            f"Venue: {summary['city']}    |    Target: {target_runs} runs\n"
-            f"Predicted winner: {prediction['predicted_winner']}    |    Chase pressure: {summary['chase_pressure']}"
-        )
-        figure.text(0.08, 0.80, details, fontsize=10, color=colors["navy"], linespacing=1.8)
-        figure.text(0.08, 0.70, "CURRENT MATCH SITUATION", fontsize=11, weight="bold", color=colors["navy"])
-        situation = (
-            f"Score: {current_score}/{wickets_lost}    |    Overs completed: {overs_completed}\n"
-            f"Runs required: {runs_left}    |    Balls remaining: {balls_left}    |    Wickets in hand: {wickets}\n"
-            f"Current run rate: {cur_run_rate:.2f}    |    Required run rate: {req_run_rate:.2f}"
-        )
-        figure.text(0.08, 0.66, situation, fontsize=10, color=colors["navy"], linespacing=1.8)
-        figure.text(0.08, 0.56, "MODEL ESTIMATE", fontsize=11, weight="bold", color=colors["navy"])
-        probability_axis = figure.add_axes([0.11, 0.45, 0.78, 0.08])
-        probability_axis.barh(
-            ["Chasing team", "Defending team"],
-            [win_probability, loss_probability],
-            color=[colors["cyan"], colors["blue"]]
-        )
-        probability_axis.set_xlim(0, 100)
-        probability_axis.set_xlabel("Estimated win probability (%)")
-        for spine in ("top", "right", "left"):
-            probability_axis.spines[spine].set_visible(False)
-        probability_axis.tick_params(axis="y", length=0)
-        for index, value in enumerate((win_probability, loss_probability)):
-            probability_axis.text(value + 1, index, f"{value:.2f}%", va="center", fontsize=9)
-        figure.text(
-            0.08, 0.38,
-            "These are model estimates from user-provided second-innings match conditions, not live-feed data.",
-            fontsize=9, color=colors["muted"], wrap=True
-        )
-        observations = (
-            f"Required scoring pace: {runs_left / balls_left:.2f} runs per ball\n"
-            f"Run-rate difference (CRR - RRR): {cur_run_rate - req_run_rate:+.2f} runs per over\n"
-            f"Chasing team has {wickets} wickets remaining."
-        )
-        figure.text(0.08, 0.30, "CALCULATED OBSERVATIONS", fontsize=11, weight="bold", color=colors["navy"])
-        figure.text(0.08, 0.26, observations, fontsize=10, color=colors["navy"], linespacing=1.8)
-        figure.text(
-            0.08, 0.08,
-            "Model estimates the chasing team's win probability using current match conditions during the second innings.",
-            fontsize=8, color=colors["muted"], wrap=True
-        )
-        pdf.savefig(figure, bbox_inches="tight")
-        plt.close(figure)
+Generated: {generated_label}
 
-        figure = plt.figure(figsize=(8.27, 11.69), facecolor="white")
-        figure.text(0.08, 0.95, "MODEL EVALUATION", fontsize=18, weight="bold", color=colors["navy"])
-        figure.text(
-            0.08, 0.91,
-            f"Validation: {metrics['evaluation_method']}\n"
-            f"Tuned CV ROC-AUC: {metrics['best_cv_roc_auc']:.5f} "
-            f"({metrics['cross_validation_method']}, scoring={metrics['cross_validation_scoring']})\n"
-            f"Training groups: {metrics['train_match_groups']:,}    |    Test groups: {metrics['test_match_groups']:,}\n"
-            f"Test deliveries: {metrics['test_samples']:,}",
-            fontsize=10, color=colors["navy"], linespacing=1.7
-        )
-        metric_names = ("Accuracy", "ROC-AUC", "Precision", "Recall", "F1-score")
-        metric_values = [
-            metrics["accuracy"], metrics["roc_auc"], metrics["precision"],
-            metrics["recall"], metrics["f1_score"]
-        ]
-        metric_axis = figure.add_axes([0.12, 0.60, 0.76, 0.18])
-        metric_axis.barh(metric_names, [value * 100 for value in metric_values], color=colors["cyan"])
-        metric_axis.set_xlim(0, 100)
-        metric_axis.set_xlabel("Score (%)")
-        for spine in ("top", "right", "left"):
-            metric_axis.spines[spine].set_visible(False)
-        metric_axis.tick_params(axis="y", length=0)
-        for index, value in enumerate(metric_values):
-            metric_axis.text(value * 100 + 0.5, index, f"{value * 100:.2f}%", va="center", fontsize=9)
-        confusion = metrics["confusion_matrix"]
-        matrix_axis = figure.add_axes([0.22, 0.22, 0.56, 0.25])
-        matrix_axis.imshow([
-            [confusion["tn"], confusion["fp"]],
-            [confusion["fn"], confusion["tp"]]
-        ], cmap="Blues")
-        matrix_axis.set_xticks([0, 1])
-        matrix_axis.set_xticklabels(["Predicted loss", "Predicted win"])
-        matrix_axis.set_yticks([0, 1])
-        matrix_axis.set_yticklabels(["Actual loss", "Actual win"])
-        matrix_axis.set_title("Held-out Test Confusion Matrix")
-        for row, values in enumerate(((confusion["tn"], confusion["fp"]), (confusion["fn"], confusion["tp"]))):
-            for column, value in enumerate(values):
-                matrix_axis.text(column, row, f"{value:,}", ha="center", va="center", color=colors["navy"], weight="bold")
-        figure.text(
-            0.08, 0.08,
-            "Match groups are reconstructed from contiguous source-order innings sequences because the dataset has no official match_id. "
-            "Results therefore describe unseen reconstructed groups, not verified official-match holdout performance.",
-            fontsize=8, color=colors["muted"], wrap=True
-        )
-        pdf.savefig(figure, bbox_inches="tight")
-        plt.close(figure)
+MATCH DETAILS
+------------------------------------------------------------
+Batting team:       {prediction['batting_team']}
+Bowling team:       {prediction['bowling_team']}
+City:               {summary['city']}
+Target runs:        {target_runs}
 
-    report_buffer.seek(0)
-    filename = "IPL_Match_Analysis_" + "_vs_".join(
-        team.replace(" ", "_") for team in (
-            prediction["batting_team"], prediction["bowling_team"]
-        )
-    ) + ".pdf"
+CURRENT MATCH SITUATION
+------------------------------------------------------------
+Current score:      {current_score}/{wickets_lost}
+Overs completed:    {overs_completed}
+Wickets lost:       {wickets_lost}
+Runs remaining:     {runs_left}
+Balls remaining:    {balls_left}
+Wickets in hand:    {wickets}
+Current run rate:   {cur_run_rate:.2f}
+Required run rate:  {req_run_rate:.2f}
+Chase pressure:     {summary['chase_pressure']}
+
+PREDICTION
+------------------------------------------------------------
+Predicted outcome:  {prediction['predicted_winner']} predicted to win
+Win probability:    {win_probability:.2f}% (batting team)
+Loss probability:   {loss_probability:.2f}% (batting team)
+
+Prediction summary:
+The model predicts {prediction['predicted_winner']} to win. The batting team's
+estimated win probability is {win_probability:.2f}%, and the bowling team's
+estimated win probability is {loss_probability:.2f}%.
+These are model estimates based on the supplied second-innings match
+conditions; they are not based on a live match feed.
+
+CALCULATED OBSERVATIONS
+------------------------------------------------------------
+Required scoring pace: {runs_left / balls_left:.2f} runs per ball
+Run-rate difference (CRR - RRR): {cur_run_rate - req_run_rate:+.2f} runs per over
+Chasing team has {wickets} wickets remaining.
+
+MODEL EVALUATION
+------------------------------------------------------------
+Selected model:     {metrics['selected_model']} Pipeline
+Validation:         {metrics['evaluation_method']}
+Tuned CV ROC-AUC:   {metrics['best_cv_roc_auc']:.5f}
+Cross-validation:   {metrics['cross_validation_method']}
+CV scoring:         {metrics['cross_validation_scoring']}
+Training groups:    {metrics['train_match_groups']:,}
+Test groups:        {metrics['test_match_groups']:,}
+Test deliveries:    {metrics['test_samples']:,}
+Accuracy:           {metrics['accuracy'] * 100:.2f}%
+ROC-AUC:            {metrics['roc_auc'] * 100:.2f}%
+Precision:          {metrics['precision'] * 100:.2f}%
+Recall:             {metrics['recall'] * 100:.2f}%
+F1-score:           {metrics['f1_score'] * 100:.2f}%
+
+Held-out test confusion matrix:
+                    Predicted loss   Predicted win
+Actual loss         {confusion['tn']:>14,}   {confusion['fp']:>14,}
+Actual win          {confusion['fn']:>14,}   {confusion['tp']:>14,}
+
+Match groups are reconstructed from contiguous source-order innings sequences
+because the dataset has no official match_id. Results describe unseen
+reconstructed groups, not verified official-match holdout performance.
+"""
+    report_buffer = BytesIO(report_text.encode("utf-8"))
+    filename = f"{prediction['batting_team']}_vs_{prediction['bowling_team']}_Prediction_Report.txt"
     return send_file(
         report_buffer,
-        mimetype="application/pdf",
+        mimetype="text/plain; charset=utf-8",
         as_attachment=True,
         download_name=filename
     )

@@ -660,7 +660,7 @@ function initAnalysisModal() {
         try {
             const response = await fetch('/report', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/pdf, application/json' },
+                headers: { 'Content-Type': 'application/json', 'Accept': 'text/plain, application/json' },
                 body: JSON.stringify({ prediction: currentPrediction })
             });
             if (!response.ok) {
@@ -672,13 +672,17 @@ function initAnalysisModal() {
             const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = url;
-            link.download = 'IPL_Match_Analysis.pdf';
+            const disposition = response.headers.get('Content-Disposition');
+const filename = disposition?.match(/filename="?([^";]+)"?/)?.[1]
+    || 'Cricket_Match_Prediction_Report.txt';
+
+link.download = filename;
             document.body.appendChild(link);
             link.click();
             link.remove();
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         } catch (error) {
-            console.error('PDF report generation failed:', error);
+            console.error('Text report generation failed:', error);
             alert(error.message || 'The analysis report could not be generated.');
         } finally {
             if (downloadBtn) downloadBtn.disabled = false;

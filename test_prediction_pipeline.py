@@ -295,7 +295,7 @@ class TestPredictionPipelineAndFlask(unittest.TestCase):
             else payload["bowling_team"]
         )
 
-    def test_pdf_report_uses_recomputed_prediction_and_grouped_metrics(self):
+    def test_text_report_uses_recomputed_prediction_and_grouped_metrics(self):
         prediction_response = self.client.post("/predict", json={
             "batting_team": "Mumbai Indians",
             "bowling_team": "Chennai Super Kings",
@@ -314,8 +314,39 @@ class TestPredictionPipelineAndFlask(unittest.TestCase):
             json={"prediction": prediction_response.get_json()["prediction"]}
         )
         self.assertEqual(report_response.status_code, 200)
-        self.assertEqual(report_response.mimetype, "application/pdf")
-        self.assertTrue(report_response.data.startswith(b"%PDF"))
+        self.assertEqual(report_response.mimetype, "text/plain")
+        self.assertIn("charset=utf-8", report_response.headers["Content-Type"])
+        self.assertIn(
+            'attachment; filename=Cricket_Match_Prediction_Report.txt',
+            report_response.headers["Content-Disposition"]
+        )
+
+        report_text = report_response.data.decode("utf-8")
+        prediction = prediction_response.get_json()["prediction"]
+        summary = prediction["match_summary"]
+        self.assertTrue(report_text.startswith("                 __________________"))
+        artwork = report_text.split("============================================================", 1)[0]
+        self.assertTrue(artwork.isascii())
+        self.assertIn("CRICKET MATCH PREDICTION REPORT", report_text)
+        self.assertIn("Batting team:       Mumbai Indians", report_text)
+        self.assertIn("Bowling team:       Chennai Super Kings", report_text)
+        self.assertIn("City:               Mumbai", report_text)
+        self.assertIn(f"Target runs:        {summary['target_runs']}", report_text)
+        self.assertIn(f"Current score:      {summary['current_score']}/{summary['wickets_lost']}", report_text)
+        self.assertIn(f"Overs completed:    {summary['overs_completed']}", report_text)
+        self.assertIn(f"Wickets lost:       {summary['wickets_lost']}", report_text)
+        self.assertIn(f"Runs remaining:     {summary['runs_left']}", report_text)
+        self.assertIn(f"Balls remaining:    {summary['balls_left']}", report_text)
+        self.assertIn(f"Wickets in hand:    {summary['wickets']}", report_text)
+        self.assertIn(f"Current run rate:   {summary['cur_run_rate']:.2f}", report_text)
+        self.assertIn(f"Required run rate:  {summary['req_run_rate']:.2f}", report_text)
+        self.assertIn(f"Chase pressure:     {summary['chase_pressure']}", report_text)
+        self.assertRegex(report_text, r"Generated: \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} .+ \(UTC[+-]\d{4}\)")
+        self.assertIn(f"Predicted outcome:  {prediction['predicted_winner']} predicted to win", report_text)
+        self.assertIn(f"Win probability:    {prediction['win_probability']:.2f}% (batting team)", report_text)
+        self.assertIn(f"Loss probability:   {prediction['loss_probability']:.2f}% (batting team)", report_text)
+        self.assertIn("MODEL EVALUATION", report_text)
+        self.assertIn("Held-out test confusion matrix:", report_text)
 
         missing_prediction = self.client.post("/report", json={})
         self.assertEqual(missing_prediction.status_code, 400)
