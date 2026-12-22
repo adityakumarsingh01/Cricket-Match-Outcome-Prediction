@@ -13,11 +13,11 @@
 
 ## 🚀 Live Demo
 
-[**IPL Win Predictor:**](https://cricket-match-outcome-prediction.onrender.com)  
+[**IPL Win Predictor ↗**](https://cricket-match-outcome-prediction.onrender.com)  
 
 Try the deployed application to estimate the probability of a batting team winning an IPL run chase using user-provided match-state inputs.
 
-[**Health Check:**](https://cricket-match-outcome-prediction.onrender.com/health)  
+[**Health Check ↗**](https://cricket-match-outcome-prediction.onrender.com/health)  
 
 > Note: The application is not connected to a live cricket data feed. Predictions are generated from user-provided match conditions.
 
